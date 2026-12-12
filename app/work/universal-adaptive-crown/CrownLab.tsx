@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import {
-  ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Hand,
+  ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Layers2,
   Layers3, List, RotateCcw, Save, SlidersHorizontal, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
@@ -138,7 +138,7 @@ function Tuning({ settings, change }: { settings: CrownSettings; change: (value:
           <option value="momentary">Momentary</option><option value="sustained">Sustained</option>
         </select></label>
         {clutch.map(slider)}
-        <p className="tuning-note">{settings.clutch === 'momentary' ? 'Lift and regrip within the release window to resume browsing. Interacting with the chooser gives you time to confirm.' : 'The chooser stays open after you lift. Pick a checkpoint or dismiss it when you’re done.'}</p>
+        <p className="tuning-note">{settings.clutch === 'momentary' ? 'Hold in the labeled position to peek at nearby dials. Interact with a neighboring dial during the release window to keep Browse open.' : 'Hold in the labeled position to open nearby dials. Browse stays open when you lift.'}</p>
       </>}
     </div>)}
     <div className="tuning-actions">
@@ -259,7 +259,7 @@ export default function CrownLab() {
                   <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
                 </section>
                 <section className="portfolio-section" ref={sectionRef('notes')}>
-                  <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Try a slow vertical drag, then a fast one. Lift and regrip the clutch while browsing checkpoints.</p>
+                  <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll from the edge, then pull left to read the tick marks. Pull left again to browse neighboring dials.</p>
                 </section>
               </div>
               <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
@@ -268,9 +268,9 @@ export default function CrownLab() {
                 reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} />
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
-              <span><ArrowLeftRight size={15} /> <b>Drag left</b> to reveal</span>
+              <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>
               <span><ArrowDownUp size={15} /> <b>Drag vertically</b> to scroll</span>
-              <span><Hand size={15} /> <b>Hold</b> to open clutch</span>
+              <span><Layers2 size={15} /> <b>Pull farther</b> to browse</span>
             </footer>
           </section>
           <section className="samples" aria-labelledby="samples-title">
