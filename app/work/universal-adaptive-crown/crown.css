@@ -9,7 +9,7 @@
   right: var(--dial-dock-right);
   width: var(--dial-dock-width);
   height: calc(var(--dial-size) * .86);
-  transform: translateY(-50%);
+  transform: translateY(calc(-50% + var(--dial-rubber-y) * .32));
   border-radius: 100% 0 0 100% / 42% 0 0 42%;
   background:
     radial-gradient(ellipse at 100% 51%, rgb(var(--rim) / .52), rgb(var(--face) / .18) 53%, transparent 79%),
@@ -33,13 +33,13 @@
     opacity var(--dial-fade-duration) ease;
 }
 
-.crown-lab .dial-scene{width:var(--dial-size);height:var(--dial-size);position:absolute;z-index:2;top:var(--dial-top);right:var(--dial-inset);transform:translate(50%,-50%);perspective:1050px;pointer-events:none;opacity:var(--dial-scene-opacity);transition:opacity var(--dial-fade-duration) ease}
+.crown-lab .dial-scene{width:var(--dial-size);height:var(--dial-size);position:absolute;z-index:2;top:var(--dial-top);right:var(--dial-inset);transform:translate(50%,calc(-50% + var(--dial-rubber-y)));perspective:1050px;pointer-events:none;opacity:var(--dial-scene-opacity);transition:opacity var(--dial-fade-duration) ease}
 .crown-lab .dial-object{height:100%;width:100%;position:relative;transform-style:preserve-3d;transform:rotateY(var(--dial-rotation));isolation:auto}
 .crown-lab .adaptive-crown[data-settling=true] :is(.dial-scene,.dial-object,.dial-hit){transition:transform .25s cubic-bezier(.2,.85,.28,1),right .25s cubic-bezier(.2,.85,.28,1),top .25s cubic-bezier(.2,.85,.28,1),width .25s cubic-bezier(.2,.85,.28,1),height .25s cubic-bezier(.2,.85,.28,1),opacity var(--dial-fade-duration) ease}
 .crown-lab .dial-rotor {
   position: absolute;
   inset: 0;
-  transform: rotateZ(var(--dial-spin));
+  transform: rotateZ(calc(var(--dial-spin) + var(--dial-rubber-spin)));
   transform-style: preserve-3d;
 }
 
@@ -255,4 +255,21 @@
 .crown-lab .neighbor-dial:is([data-kind=Topic], [data-kind=Section])::after {
   border-radius: 1px;
   transform: rotate(45deg);
+}
+
+.crown-lab .adaptive-crown[data-position=edge][data-settling=false]:is([data-phase=rest], [data-phase=engaged]) :is(.dial-scene, .dial-dock) {
+  transition:
+    width .24s cubic-bezier(.24,.72,.28,1),
+    height .24s cubic-bezier(.24,.72,.28,1),
+    right .24s cubic-bezier(.24,.72,.28,1),
+    opacity var(--dial-fade-duration) ease;
+}
+
+.crown-lab .adaptive-crown[data-rubber-return=true] :is(.dial-scene, .dial-dock, .dial-rotor) {
+  transition: transform .33s cubic-bezier(.22,1.4,.4,1), opacity var(--dial-fade-duration) ease;
+}
+
+.crown-lab .adaptive-crown[data-boundary] .dial-front {
+  border-color: rgb(var(--shine) / .88);
+  box-shadow: inset 0 0 0 2px rgb(var(--shine) / .4), 0 0 16px rgb(var(--rim) / .56);
 }

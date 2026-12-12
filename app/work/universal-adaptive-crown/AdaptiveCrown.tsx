@@ -22,6 +22,7 @@ const edgeResistance = 50
 const middleResistance = 24
 const edgeDropZone = 28
 const edgeIdleDelay = 1200
+const precisionGain = 0.65
 const gridInset = 12
 const gridTop = 54
 const gridGap = 9
@@ -37,6 +38,8 @@ type Gesture = {
   startCandidate: number
   axis: 'pending' | 'reveal' | 'scroll' | 'browse' | 'ignored'
   sourceIndex?: number
+  startedCompact: boolean
+  precise: boolean
   time: number
 }
 
@@ -52,7 +55,7 @@ type Props = {
   context?: CrownContext
   reducedMotion?: boolean
   onSelect: (id: string) => void
-  onScrollBy: (pixels: number) => void
+  onScrollBy: (pixels: number) => number
 }
 
 export function AdaptiveCrown({
@@ -68,9 +71,14 @@ export function AdaptiveCrown({
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
   const [edgeIdle, setEdgeIdle] = useState(false)
+  const [edgeSize, setEdgeSize] = useState<'full' | 'compact' | 'precision'>('full')
+  const [edgeActivity, setEdgeActivity] = useState(0)
   const [hovering, setHovering] = useState(false)
+  const [rubberTravel, setRubberTravel] = useState(0)
+  const [rubberReturning, setRubberReturning] = useState(false)
+  const blockedTravel = useRef(0)
   const gesture = useRef<Gesture | null>(null)
-  const timers = useRef({ hold: 0, release: 0, settle: 0, idle: 0 })
+  const timers = useRef({ hold: 0, release: 0, settle: 0, rubber: 0, rubberRest: 0 })
   const input = useRef<HTMLButtonElement>(null)
   const fraction = useRef(0)
   const heldReturn = useRef<Position | null>(null)
@@ -86,15 +94,46 @@ export function AdaptiveCrown({
   }, [])
 
   const wakeEdge = useCallback(() => {
-    clearTimeout(timers.current.idle)
     setEdgeIdle(false)
-    timers.current.idle = window.setTimeout(() => setEdgeIdle(true), edgeIdleDelay)
+    setEdgeActivity(activity => activity + 1)
   }, [])
 
   const scrollActivity = scrollOffset ?? progress
   useEffect(() => {
-    wakeEdge()
-  }, [hovering, phase, position, scrollActivity, wakeEdge])
+    setEdgeIdle(false)
+    if (position !== 0 || phase !== 'rest' || hovering) return
+    const idle = window.setTimeout(() => {
+      setEdgeIdle(true)
+      setEdgeSize('compact')
+    }, edgeIdleDelay)
+    return () => clearTimeout(idle)
+  }, [edgeActivity, hovering, phase, position, scrollActivity])
+
+  const releaseRubber = useCallback(() => {
+    clearTimeout(timers.current.rubber)
+    if (blockedTravel.current === 0) return
+    blockedTravel.current = 0
+    setRubberTravel(0)
+    setRubberReturning(!reducedMotion)
+    clearTimeout(timers.current.rubberRest)
+    timers.current.rubberRest = window.setTimeout(() => setRubberReturning(false), 340)
+  }, [reducedMotion])
+
+  const scrollCrown = useCallback((pixels: number, held = false) => {
+    if (pixels === 0) return
+    const overflow = onScrollBy(pixels)
+    if (Math.abs(overflow) < 0.01) {
+      releaseRubber()
+      return
+    }
+    const previous = Math.sign(blockedTravel.current) === Math.sign(overflow) ? blockedTravel.current : 0
+    blockedTravel.current = clamp(previous + overflow, -240, 240)
+    setRubberReturning(false)
+    setRubberTravel(blockedTravel.current)
+    clearTimeout(timers.current.rubberRest)
+    clearTimeout(timers.current.rubber)
+    if (!held) timers.current.rubber = window.setTimeout(releaseRubber, 100)
+  }, [onScrollBy, releaseRubber])
 
   const adaptive = settings.adaptive
   const size = Math.min(
@@ -112,6 +151,9 @@ export function AdaptiveCrown({
   const middleAngle = 36
   const towardMiddle = clamp(reveal * 2, 0, 1)
   const towardFull = clamp(reveal * 2 - 1, 0, 1)
+  const compact = settings.compactIdle && position === 0 && edgeSize === 'compact'
+  const compactFraction = compact ? 1 - clamp(towardMiddle * 1.6, 0, 1) : 0
+  const precise = settings.compactIdle && position === 0 && edgeSize === 'precision'
   const theta = blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
   const cosine = Math.cos(theta * Math.PI / 180)
   const columns = width < 520 ? 2 : 3
@@ -124,9 +166,12 @@ export function AdaptiveCrown({
   const fullInset = width - (gridInset + (wheelIndex % columns) * (cellWidth + gridGap) + cellWidth / 2)
   const fullTop = gridTop + Math.floor(wheelIndex / columns) * (cellHeight + gridGap) + (cellHeight - tileLabelHeight) / 2
   const centerTop = blend(height / 2, fullTop, towardFull)
-  const diameter = blend(geometry.size, fullSize, towardFull)
+  const edgeDiameter = blend(geometry.size, Math.min(geometry.size, settings.compactHeight), compactFraction)
+  const diameter = blend(edgeDiameter, fullSize, towardFull)
+  const thickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
   const visibleHalf = diameter / 2 * cosine
-  const protrusion = blend(geometry.edge, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
+  const edgeProtrusion = blend(geometry.edge, Math.min(geometry.edge, 14), compactFraction)
+  const protrusion = blend(edgeProtrusion, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
   const inset = blend(protrusion - visibleHalf, fullInset, towardFull)
   const detachment = reducedMotion ? towardMiddle : clamp((towardMiddle - 0.10) / 0.90, 0, 1)
   const dockShift = dockOffset * (1 - detachment)
@@ -137,10 +182,12 @@ export function AdaptiveCrown({
   const edgeFaded = position === 0 && phase === 'rest' && edgeIdle && !hovering
   const isIdle = position === 0 ? edgeFaded : phase === 'rest'
   const dockFade = (1 - clamp(reveal / 0.23, 0, 1)) * (isIdle ? 0.42 : 0.92)
-  const glassReach = 20 + Math.min(geometry.edge, 50) * 0.38
+  const glassReach = blend(20, 11, compactFraction) + Math.min(edgeProtrusion, 50) * 0.38
   const stretch = reducedMotion ? 0 : Math.min(reveal * 290, 38)
   const minimumHit = dockOffset > 100 && reveal < 0.08 ? 44 : 56
-  const hitWidth = blend(Math.max(minimumHit, inset + visibleHalf + geometry.thickness / 2 + 8), fullHit, towardFull)
+  const hitWidth = blend(Math.max(minimumHit, inset + visibleHalf + thickness / 2 + 8), fullHit, towardFull)
+  const rubberOffset = reducedMotion ? 0 : (26 * rubberTravel) / (Math.abs(rubberTravel) + 52)
+  const boundary = rubberTravel < 0 ? 'top' : rubberTravel > 0 ? 'bottom' : undefined
   const dialStyle = {
     '--dial-size': `${diameter}px`,
     '--dial-cell-size': `${fullSize}px`,
@@ -161,8 +208,10 @@ export function AdaptiveCrown({
     '--dial-dock-opacity': dockFade,
     '--dial-rotation': `${theta}deg`,
     '--dial-spin': `${reducedMotion ? 0 : spin}deg`,
+    '--dial-rubber-y': `${-rubberOffset}px`,
+    '--dial-rubber-spin': `${rubberOffset * 2.2}deg`,
     '--dial-flat-scale': Math.max(0.065, cosine),
-    '--dial-thickness': `${geometry.thickness}px`,
+    '--dial-thickness': `${thickness}px`,
     '--dial-alpha': clamp(geometry.alpha + (adaptive ? (isIdle ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
     '--dial-hit-right': `${(fullInset - fullHit / 2) * towardFull - dockShift}px`,
     '--dial-hit-width': `${hitWidth}px`,
@@ -180,6 +229,7 @@ export function AdaptiveCrown({
     setSettling(!reducedMotion)
     setPosition(next)
     writeReveal(next)
+    if (position !== 0 || next !== 0) setEdgeSize('full')
     if (next !== 1) setCandidate(null)
     timers.current.settle = window.setTimeout(() => {
       setSettling(false)
@@ -207,6 +257,11 @@ export function AdaptiveCrown({
 
   function activate() {
     clearHoldReturn()
+    if (compact) {
+      setEdgeSize('precision')
+      wakeEdge()
+      return
+    }
     const choice = candidate === null ? undefined : items[candidate]
     if (position === 1 && choice) choose(choice)
     else land(position === 1 ? 0.5 : positionFor(position + 0.5))
@@ -240,6 +295,7 @@ export function AdaptiveCrown({
     event.currentTarget.setPointerCapture(event.pointerId)
     clearTimeout(timers.current.release)
     clearTimeout(timers.current.settle)
+    releaseRubber()
     setSettling(false)
     setLiftedIndex(null)
     setFrozen(geometry)
@@ -247,12 +303,17 @@ export function AdaptiveCrown({
     const drag: Gesture = {
       pointer: event.pointerId, y: event.clientY, startX: event.clientX,
       startY: event.clientY, startPosition: position, startCandidate: candidate ?? selectedIndex,
-      sourceIndex, axis: 'pending', time: event.timeStamp,
+      sourceIndex, startedCompact: compact, precise, axis: 'pending', time: event.timeStamp,
     }
     gesture.current = drag
-    if (position === 0.5) {
+    if (position === 0.5 || compact) {
       timers.current.hold = window.setTimeout(() => {
         if (gesture.current !== drag || drag.axis !== 'pending') return
+        if (drag.startedCompact) {
+          drag.precise = true
+          setEdgeSize('precision')
+          return
+        }
         heldReturn.current = settings.clutch === 'momentary' ? 0.5 : null
         drag.startPosition = 1
         drag.axis = 'browse'
@@ -296,7 +357,8 @@ export function AdaptiveCrown({
       const dy = event.clientY - drag.y
       const elapsed = Math.max(8, event.timeStamp - drag.time)
       const speed = Math.max(0, Math.abs(dy) / elapsed - 0.16)
-      onScrollBy(-dy * settings.sensitivity * (1 + Math.min(speed, 3.5) * settings.acceleration))
+      const gain = drag.precise ? precisionGain : 1 + Math.min(speed, 3.5) * settings.acceleration
+      scrollCrown(-dy * settings.sensitivity * gain, true)
     } else if (drag.axis === 'browse') {
       previewCandidate(drag.startCandidate + Math.round(-totalY / 42))
     }
@@ -309,6 +371,7 @@ export function AdaptiveCrown({
     if (!drag || drag.pointer !== event.pointerId) return
     gesture.current = null
     clearTimeout(timers.current.hold)
+    releaseRubber()
     setFrozen(null)
     setPhase('rest')
     if (drag.axis === 'reveal') {
@@ -325,7 +388,8 @@ export function AdaptiveCrown({
       land(next)
     } else if (drag.axis === 'pending' && !cancel && drag.startPosition !== 1) {
       clearHoldReturn()
-      land(positionFor(drag.startPosition + 0.5))
+      if (drag.startedCompact) setEdgeSize('precision')
+      else land(positionFor(drag.startPosition + 0.5))
     }
     const returnTo = heldReturn.current
     if (returnTo !== null) {
@@ -350,12 +414,12 @@ export function AdaptiveCrown({
         if (position === 1) {
           clearHoldReturn()
           previewCandidate((candidate ?? selectedIndex) + direction)
-        } else onScrollBy(direction * 40)
+        } else scrollCrown(direction * (precise ? 40 * precisionGain : 40))
         break
       }
       case 'PageUp':
       case 'PageDown':
-        if (position !== 1) onScrollBy(event.key === 'PageDown' ? 260 : -260)
+        if (position !== 1) scrollCrown(event.key === 'PageDown' ? 260 : -260)
         break
       case ' ':
       case 'Enter':
@@ -380,18 +444,19 @@ export function AdaptiveCrown({
       event.preventDefault()
       wakeEdge()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
-      onScrollBy(event.deltaY * scale * settings.sensitivity)
+      scrollCrown(event.deltaY * scale * settings.sensitivity * (precise ? precisionGain : 1))
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [onScrollBy, position, settings.sensitivity, wakeEdge])
+  }, [position, precise, scrollCrown, settings.sensitivity, wakeEdge])
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-edge-faded={edgeFaded}
+      data-crown-size={compact ? 'compact' : precise ? 'precision' : 'full'} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Drag left through the labeled view to browse neighboring dials. Drag vertically at the edge or in the labeled view to scroll. Hold in the labeled view for quick browsing. Drag any Browse dial right to bring it into focus. Use Left and Right to move between positions, or Up and Down and Enter to choose a Browse dial.</p>
-      <span className="sr-only" role="status">{positionName[position]} position{position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}</span>
+      <p className="sr-only" id={help}>Drag vertically to scroll. Tap or hold the small Crown for finer control. Drag left through the labeled view to browse neighboring dials. Drag any Browse dial right to bring it into focus. Use Left and Right to move between positions, or Up and Down and Enter to choose a Browse dial.</p>
+      <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : precise ? 'Precision scroll' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-dock" aria-hidden="true" />
       <div className="dial-bank-backdrop" aria-hidden="true" />
       <div className="dial-scene" aria-hidden="true">

@@ -11,6 +11,7 @@ export type CrownContext = 'idle' | 'reading' | 'discussion'
 
 export type CrownSettings = {
   height: number
+  compactHeight: number
   protrusion: number
   thickness: number
   angle: number
@@ -25,10 +26,12 @@ export type CrownSettings = {
   hold: number
   tolerance: number
   adaptive: boolean
+  compactIdle: boolean
 }
 
 export const defaultSettings: CrownSettings = {
   height: 264,
+  compactHeight: 56,
   protrusion: 28,
   thickness: 18,
   angle: 86,
@@ -43,4 +46,5 @@ export const defaultSettings: CrownSettings = {
   hold: 420,
   tolerance: 1100,
   adaptive: true,
+  compactIdle: true,
 }

@@ -17,6 +17,7 @@ type NumericSetting = { [K in keyof CrownSettings]: CrownSettings[K] extends num
 type Slider = { key: NumericSetting; label: string; min: number; max: number; step?: number; unit?: string }
 const geometry: Slider[] = [
   { key: 'height', label: 'Crown height', min: 140, max: 330, unit: ' px' },
+  { key: 'compactHeight', label: 'Compact height', min: 42, max: 80, unit: ' px' },
   { key: 'protrusion', label: 'Resting protrusion', min: 8, max: 64, unit: ' px' },
   { key: 'thickness', label: 'Rim thickness', min: 6, max: 36, unit: ' px' },
   { key: 'angle', label: 'Resting rotation', min: 48, max: 89, unit: '°' },
@@ -55,6 +56,7 @@ function readSettings(): CrownSettings {
     if (Object.hasOwn(materials, saved.material)) settings.material = saved.material
     if (saved.clutch === 'momentary' || saved.clutch === 'sustained') settings.clutch = saved.clutch
     if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
+    if (typeof saved.compactIdle === 'boolean') settings.compactIdle = saved.compactIdle
     return settings
   } catch {
     return defaultSettings
@@ -136,6 +138,7 @@ function Tuning({ settings, change, hidden, dismiss }: {
     {tabs.map(name => <div key={name} role="tabpanel" className="tuning-fields" id={`settings-${name}`} aria-labelledby={`tab-${name}`} hidden={tab !== name}>
       {name === 'Geometry' && <>
         {geometry.map(slider)}
+        <label className="switch-label"><span>Compact Crown when idle</span><input type="checkbox" checked={settings.compactIdle} onChange={event => update('compactIdle', event.target.checked)} /></label>
         <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
         <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
           {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -277,13 +280,14 @@ export default function CrownLab() {
 
   function scrollBy(pixels: number) {
     const pane = viewport.current
-    if (!pane) return
+    if (!pane) return 0
     const start = pane.scrollTop
     const requested = start + pixels + remainder.current
     const end = Math.max(0, Math.min(requested, pane.scrollHeight - pane.clientHeight))
     pane.scrollTop = end
     remainder.current = end === requested ? end - pane.scrollTop : 0
     scrollState()
+    return requested - end
   }
 
   function select(id: string) {
@@ -374,7 +378,7 @@ export default function CrownLab() {
                     <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
                   </section>
                   <section className="portfolio-section" ref={sectionRef('notes')}>
-                    <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll from the edge, then pull left to read the tick marks. Pull left again to browse neighboring dials.</p>
+                    <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll with the small Crown, or tap or hold it for finer control. Pull left to reveal ticks and browse neighboring dials.</p>
                   </section>
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
