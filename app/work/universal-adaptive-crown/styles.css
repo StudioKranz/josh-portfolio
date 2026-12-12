@@ -1,0 +1,140 @@
+.crown-lab{color-scheme:dark;--bg:#0d0d12;--panel:#15151d;--stroke:#2a2936;--text:#f3f1f8;--muted:#aaa7b9;--violet:#b593ff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-synthesis:none}
+.crown-lab *{box-sizing:border-box}
+.crown-lab{margin:0;min-width:300px;background:radial-gradient(ellipse 750px 330px at 55% 0,#171220 0,transparent 76%),var(--bg)}
+.crown-lab button,.crown-lab input,.crown-lab select{font:inherit}
+.crown-lab button{cursor:pointer;color:inherit}
+.crown-lab a{color:inherit}
+.crown-lab button:focus-visible,.crown-lab input:focus-visible,.crown-lab select:focus-visible,.crown-lab a:focus-visible,.crown-lab [tabindex]:focus-visible{outline:2px solid #c2a5ff;outline-offset:3px}
+.crown-lab button:disabled{cursor:default}
+.crown-lab [hidden]{display:none!important}
+.crown-lab .sr-only,.crown-lab .skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.crown-lab .skip{z-index:10;position:absolute;top:5px;left:5px;background:#211836;padding:8px}
+.crown-lab .frame{width:min(1332px,calc(100% - 96px));margin:auto}
+.crown-lab .topbar{height:65px;border-bottom:1px solid #252230;background:#101016c7}
+.crown-lab .topbar-inner,.crown-lab .brand,.crown-lab .button{display:flex;align-items:center}
+.crown-lab .topbar-inner{height:100%;justify-content:space-between;gap:12px}
+.crown-lab .brand{font-size:13px;font-weight:750;letter-spacing:.135em;gap:12px;white-space:nowrap}
+.crown-lab .brand-mark{width:25px;height:25px;position:relative;display:inline-grid;place-items:center;flex:none;border-radius:7px;background:#251c3e;border:1px solid #473562;overflow:hidden}
+.crown-lab .brand-mark i{position:absolute;width:13px;height:1px;background:#c0a3ff;transform:rotate(-53deg);border-radius:3px}
+.crown-lab .brand-mark i:first-child{translate:-3px -2px;width:10px}
+.crown-lab .brand-mark i:last-child{translate:3px 2px;width:10px}
+.crown-lab .brand-divider{height:17px;width:1px;background:#3a3546;margin:0 2px}
+.crown-lab .brand-lab{font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted)}
+.crown-lab .button{justify-content:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid #373346;border-radius:8px;background:#1c1a25;font-size:12px;font-weight:650;white-space:nowrap}
+.crown-lab .button:hover,.crown-lab .icon-button:hover{background:#292338;border-color:#6a568c}
+.crown-lab .nav-button svg{color:#ba9af5}
+.crown-lab .introduction{position:relative;padding:34px 0 28px}
+.crown-lab .intro-meta{display:flex;gap:12px;align-items:center;font:10px var(--mono);letter-spacing:.12em;color:#c2a6fb;font-weight:600}
+.crown-lab .intro-meta>span:first-child{display:flex;align-items:center;gap:8px}
+.crown-lab .intro-meta i,.crown-lab .live i{width:6px;height:6px;border-radius:50%;background:#b58aff;box-shadow:0 0 9px #9c65ffb5}
+.crown-lab .review-pill{font-size:9px;letter-spacing:.09em;color:#b9adc9;padding:4px 6px;border:1px solid #383042;border-radius:4px}
+.crown-lab h1,.crown-lab h2,.crown-lab h3,.crown-lab p{margin:0}
+.crown-lab h1{margin:9px 0 8px;font-size:clamp(30px,4vw,56px);font-weight:670;line-height:1.03;letter-spacing:-.061em}
+.crown-lab .introduction p{font-size:15px;color:var(--muted);line-height:1.5}
+.crown-lab .mobile-tuning{display:none}
+.crown-lab .workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(292px,321px);gap:22px;align-items:start}
+.crown-lab .experiment-column{min-width:0}
+.crown-lab .panel{border:1px solid var(--stroke);border-radius:13px;background:var(--panel)}
+.crown-lab .experiment{overflow:hidden}
+.crown-lab .experiment-heading,.crown-lab .experiment-heading>div,.crown-lab .live{display:flex;align-items:center}
+.crown-lab .experiment-heading{height:53px;justify-content:space-between;padding:0 16px}
+.crown-lab .experiment-heading>div{gap:9px}
+.crown-lab .experiment-heading svg{color:var(--violet)}
+.crown-lab .experiment-heading h2,.crown-lab .samples-heading h2,.crown-lab .tuning h2{font-size:15px;font-weight:660;letter-spacing:-.015em}
+.crown-lab .live{color:#d3baff;gap:6px;font:10px var(--mono);letter-spacing:.09em;border:1px solid #493764;border-radius:5px;padding:5px 7px;background:#271c3b}
+.crown-lab .stage{position:relative;height:333px;overflow:hidden;isolation:isolate;border-top:1px solid #262235;border-bottom:1px solid #262235;background:radial-gradient(ellipse at 94% 52%,#362352 0%,#201632 27%,#111019 61%,#0e0e16 92%)}
+.crown-lab .stage-grid{position:absolute;inset:0;background-image:radial-gradient(#c9a9ff4d .72px,transparent .86px);background-size:15px 15px;mask-image:linear-gradient(95deg,transparent 5%,#000 64%);opacity:.65;pointer-events:none}
+.crown-lab .orbits{position:absolute;right:3px;top:50%;width:323px;height:323px;translate:21% -50%;pointer-events:none;opacity:.85}
+.crown-lab .orbits i{width:100%;height:100%;border:1px solid #a47fdf46;border-radius:50%;position:absolute;inset:0}
+.crown-lab .orbits i:nth-child(2){inset:11%;width:auto;height:auto;border-style:dashed;border-color:#a47fdf64}
+.crown-lab .orbits i:nth-child(3){inset:24%;width:auto;height:auto;border-color:#a47fdf35}
+.crown-lab .orbits b{position:absolute;width:5px;height:5px;background:#ba94ff;border-radius:50%;box-shadow:0 0 11px #b68cff;left:19%;top:18%}
+.crown-lab .orbits b:last-child{left:26%;top:77%;width:4px;height:4px}
+.crown-lab .stage-label,.crown-lab .stage-meter{position:absolute;left:15px;right:15px;z-index:2;font:9px var(--mono);color:#beb3d3;letter-spacing:.115em;pointer-events:none}
+.crown-lab .stage-label{top:13px;display:flex;justify-content:space-between}
+.crown-lab .stage-meter{right:54px;bottom:12px;display:flex;align-items:center;justify-content:end;gap:7px}
+.crown-lab .stage-meter i{display:block;width:52px;background:#645577;height:2px;border-radius:3px}
+.crown-lab .stage-meter b{display:block;background:#c3a3ff;height:100%;border-radius:3px}
+.crown-lab .portfolio-scroll{position:absolute;inset:33px 48px 30px 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;outline-offset:-4px;z-index:1}
+.crown-lab .portfolio-scroll::-webkit-scrollbar{display:none}
+.crown-lab .portfolio-section{min-height:100%;padding:18px clamp(18px,5vw,60px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px}
+.crown-lab .portfolio-kicker{font:10px var(--mono);font-weight:600;letter-spacing:.13em;color:#c1a3fc}
+.crown-lab .portfolio-section h3{font-weight:650;font-size:clamp(33px,4.3vw,61px);letter-spacing:-.075em;line-height:.95;text-wrap:balance}
+.crown-lab .portfolio-section h3 span{color:#b692fa}
+.crown-lab .portfolio-section p{color:#c9c3d4;max-width:245px;font-size:13px;line-height:1.48;margin-top:4px;text-wrap:pretty}
+.crown-lab .text-button{display:flex;align-items:center;gap:7px;border:0;background:transparent;color:#d7c0ff;padding:5px 0;min-height:31px;font-weight:650;font-size:12px}
+.crown-lab .text-button:hover{color:#fff}
+.crown-lab .project-section{position:relative;overflow:hidden;isolation:isolate}
+.crown-lab .project-section>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-2;opacity:.66}
+.crown-lab .project-section::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#12101bed 10%,#12101b70 64%,transparent)}
+.crown-lab .project-section>div{display:grid;gap:8px}
+.crown-lab .gesture-guide{display:flex;gap:14px;justify-content:space-between;align-items:center;min-height:47px;padding:8px 15px;color:var(--muted);font-size:11px;line-height:1.35}
+.crown-lab .gesture-guide span{display:flex;align-items:center;gap:4px}
+.crown-lab .gesture-guide b{font-weight:650;color:#e6def3}
+.crown-lab .gesture-guide svg{color:var(--violet);margin-right:4px;flex:none}
+.crown-lab .samples{margin-top:21px}
+.crown-lab .samples-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.crown-lab .samples-heading>span{font:9px var(--mono);letter-spacing:.11em;color:var(--muted);white-space:nowrap}
+.crown-lab .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.crown-lab .crown-lab-project-card{overflow:hidden;padding:0;text-align:left;min-width:0}
+.crown-lab .crown-lab-project-card:hover{border-color:#9173c5}
+.crown-lab .project-image{height:clamp(73px,8.7vw,128px);position:relative;background:#241b36;overflow:hidden}
+.crown-lab .project-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#100d19a0,transparent 65%);pointer-events:none}
+.crown-lab .project-image img{width:100%;height:100%;object-fit:cover;display:block}
+.crown-lab .project-image span,.crown-lab .project-image svg{position:absolute;top:8px;z-index:1;color:#eee8fb}
+.crown-lab .project-image span{left:9px;font:9px var(--mono);background:#151219b8;border:1px solid #b4a7c54c;border-radius:4px;padding:3px 4px}
+.crown-lab .project-image svg{right:9px}
+.crown-lab .project-caption{display:grid;gap:4px;padding:9px 10px 10px}
+.crown-lab .project-caption strong{font-size:13px;letter-spacing:-.015em}
+.crown-lab .project-caption span{font-size:10px;color:var(--muted)}
+.crown-lab .tuning{padding:15px;scroll-margin-top:12px}
+.crown-lab .tuning-heading{display:flex;align-items:center;gap:9px}
+.crown-lab .tuning-heading p{color:var(--muted);font-size:11px;margin-top:4px}
+.crown-lab .tuning-icon,.crown-lab .icon-button{display:grid;flex:none;place-items:center;border-radius:8px}
+.crown-lab .tuning-icon{width:34px;height:34px;background:#2a1e40;color:#c7a7ff;border:1px solid #423058}
+.crown-lab .icon-button{width:32px;height:32px;background:#1c1a25;border:1px solid #353144;color:#c5bbd5;padding:0}
+.crown-lab .reset{margin-left:auto}
+.crown-lab .tuning-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#101018;border:1px solid #292635;border-radius:8px;padding:3px;margin:17px 0 16px}
+.crown-lab .tuning-tabs button{border:1px solid transparent;border-radius:5px;background:transparent;color:#aba6ba;min-height:32px;font-size:11px;font-weight:650}
+.crown-lab .tuning-tabs button[aria-selected=true]{background:#2d2144;color:#decaff;border-color:#4d396a}
+.crown-lab .tuning-tabs button:hover{color:#fff}
+.crown-lab .tuning-fields{min-height:362px;display:flex;flex-direction:column;gap:14px}
+.crown-lab .range{display:grid;gap:0;color:#e2ddeb;font-size:11px}
+.crown-lab .range>span,.crown-lab .select-label,.crown-lab .switch-label{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.crown-lab .range output{font:11px var(--mono);color:#d1b7ff}
+.crown-lab .range input{width:100%;height:24px;appearance:none;background:transparent;border-radius:5px;cursor:pointer;margin:0;--track:linear-gradient(to right,var(--violet) var(--range-fill),#313040 0)}
+.crown-lab .range input::-webkit-slider-runnable-track{height:4px;border-radius:5px;background:var(--track)}
+.crown-lab .range input::-moz-range-track{height:4px;border-radius:5px;background:var(--track)}
+.crown-lab .range input::-webkit-slider-thumb{appearance:none;margin-top:-4px;width:12px;height:12px;border-radius:50%;border:1px solid #e2d0ff;background:#c2a2fc;box-shadow:0 0 7px #b183ff68}
+.crown-lab .range input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:1px solid #e2d0ff;background:#c2a2fc}
+.crown-lab .tuning-divider{border-top:1px solid #30283c;padding-top:13px;margin-top:1px;display:flex;align-items:center;gap:6px;color:#c5aadf;font:10px var(--mono);letter-spacing:.12em}
+.crown-lab .select-label,.crown-lab .switch-label{font-size:11px;color:#e2ddeb}
+.crown-lab .select-label select{min-height:31px;max-width:70%;border:1px solid #3d354f;background:#211d2d;border-radius:6px;padding:0 6px;color:#ebe3fa;font-size:11px}
+.crown-lab .switch-label input{width:15px;height:15px;margin:3px 0;accent-color:#b994fb;cursor:pointer}
+.crown-lab .tuning-note{color:var(--muted);font-size:12px;line-height:1.55;padding:10px;background:#1b1724;border:1px solid #372c44;border-radius:7px}
+.crown-lab .tuning-actions{display:flex;gap:7px;border-top:1px solid #30283c;padding-top:13px;margin-top:12px}
+.crown-lab .button-primary{background:#c5a8ff;color:#201336;border-color:#c5a8ff;flex:1}
+.crown-lab .button-primary:hover{background:#dbc8ff;color:#201336;border-color:#dbc8ff}
+.crown-lab .button-quiet{background:#211d2d}
+.crown-lab .tuning-status{margin-top:8px;font-size:11px;color:#dfcdff}
+.crown-lab .page-footer{margin-top:20px;padding:11px 0 17px;border-top:1px solid #282332;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;color:#a8a3b5}
+.crown-lab .page-footer span:last-child{display:flex;align-items:center;gap:6px}
+.crown-lab .page-footer svg{color:#b488f9;fill:#b488f9}
+.crown-lab .navigation-dialog{color:var(--text);background:#1a1723;border:1px solid #57476e;border-radius:13px;padding:0;width:min(375px,calc(100% - 28px));box-shadow:0 24px 75px #0009}
+.crown-lab .navigation-dialog::backdrop{background:#08070cb9;backdrop-filter:blur(4px)}
+.crown-lab .navigation-inner{padding:15px}
+.crown-lab .navigation-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.crown-lab .navigation-heading h2{font-size:17px;letter-spacing:-.03em}
+.crown-lab .navigation-dialog nav{display:grid;gap:5px}
+.crown-lab .navigation-dialog nav button{display:flex;gap:7px;align-items:center;text-align:left;min-height:41px;background:#211c2e;border:1px solid #3c324e;border-radius:7px;padding:0 9px;font-size:13px}
+.crown-lab .navigation-dialog nav button[aria-current],.crown-lab .navigation-dialog nav button:hover{border-color:#9470c8;background:#352547}
+.crown-lab .navigation-dialog nav small{margin-left:auto;color:#c4b4dc;font:10px var(--mono)}
+.crown-lab .navigation-dialog nav svg{color:var(--violet)}
+@media(max-width:900px){.crown-lab .frame{width:calc(100% - 48px)}.crown-lab .workbench{gap:14px;grid-template-columns:minmax(0,1fr) 270px}.crown-lab .tuning{padding:12px}.crown-lab .gesture-guide{gap:7px;padding-inline:9px}.crown-lab .gesture-guide span{display:inline}.crown-lab .gesture-guide svg{vertical-align:middle;margin-right:2px}.crown-lab .project-grid{gap:7px}}
+@media(max-width:700px){.crown-lab .frame{width:calc(100% - 30px)}.crown-lab .topbar{height:56px}.crown-lab .brand-lab,.crown-lab .brand-divider{display:none}.crown-lab .brand{font-size:11px;gap:7px}.crown-lab .nav-button{min-height:33px;font-size:11px;padding:0 8px;gap:5px}.crown-lab .introduction{padding:23px 0 18px}.crown-lab .introduction h1{font-size:clamp(30px,8.2vw,48px)}.crown-lab .introduction p{font-size:13px}.crown-lab .mobile-tuning{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;text-decoration:none;color:#d6bfff}.crown-lab .workbench{grid-template-columns:1fr;gap:17px}.crown-lab .experiment-heading{height:43px;padding:0 10px}.crown-lab .stage{height:clamp(300px,50svh,415px)}.crown-lab .gesture-guide{padding:8px;min-height:43px;font-size:10px;text-align:center;justify-content:space-around}.crown-lab .portfolio-section{padding-inline:18px;padding-right:44px}.crown-lab .portfolio-section p{max-width:185px;font-size:12px}.crown-lab .orbits{width:268px;height:268px}.crown-lab .project-caption{padding:6px}.crown-lab .project-caption strong{font-size:11px}.crown-lab .project-caption span{font-size:9px;line-height:1.25}.crown-lab .samples{margin-top:16px}.crown-lab .tuning-fields{min-height:0}.crown-lab .tuning{padding:13px}.crown-lab .stage-meter{right:50px}}
+@media(max-width:370px){.crown-lab .gesture-guide svg{display:none}.crown-lab .portfolio-section{padding-right:27px}.crown-lab .page-footer>span:first-child{display:none}}
+@media(prefers-reduced-motion:reduce){.crown-lab *,.crown-lab *::before,.crown-lab *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition:none!important}}
+.crown-lab{min-height:100svh}
+.crown-lab .brand>a{display:flex;align-items:center;gap:8px;text-decoration:none}
+.crown-lab dialog{position:fixed;inset:0;margin:auto;max-height:calc(100% - 24px);height:fit-content}
+.crown-lab .sr-only{margin:0;padding:0;border:0}

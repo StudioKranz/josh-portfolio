@@ -1,0 +1,302 @@
+"use client"
+
+import Link from "next/link"
+import { useEffect, useId, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import {
+  ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Hand,
+  Layers3, List, RotateCcw, Save, SlidersHorizontal, X,
+} from 'lucide-react'
+import { AdaptiveCrown } from './AdaptiveCrown'
+import { checkpoints, projects } from './content'
+import { defaultSettings } from './crownConfig'
+import type { CrownSettings, Material } from './crownConfig'
+import './styles.css'
+
+type NumericSetting = { [K in keyof CrownSettings]: CrownSettings[K] extends number ? K : never }[keyof CrownSettings]
+type Slider = { key: NumericSetting; label: string; min: number; max: number; step?: number; unit?: string }
+const geometry: Slider[] = [
+  { key: 'height', label: 'Crown height', min: 140, max: 330, unit: ' px' },
+  { key: 'protrusion', label: 'Resting protrusion', min: 8, max: 64, unit: ' px' },
+  { key: 'thickness', label: 'Rim thickness', min: 6, max: 36, unit: ' px' },
+  { key: 'angle', label: 'Resting rotation', min: 48, max: 89, unit: '°' },
+]
+const transparency: Slider = { key: 'transparency', label: 'Transparency', min: 0, max: 85, unit: '%' }
+const motion: Slider[] = [
+  { key: 'sensitivity', label: 'Scroll sensitivity', min: 0.25, max: 3, step: 0.05, unit: '×' },
+  { key: 'acceleration', label: 'Scroll acceleration', min: 0, max: 1.5, step: 0.05, unit: '×' },
+  { key: 'threshold', label: 'Gesture threshold', min: 2, max: 28, unit: ' px' },
+  { key: 'axisBias', label: 'Axis lock bias', min: 1, max: 2, step: 0.05, unit: '×' },
+  { key: 'reach', label: 'Vertical hit area', min: 36, max: 100, unit: '%' },
+]
+const clutch: Slider[] = [
+  { key: 'hold', label: 'Long-press duration', min: 180, max: 1100, step: 20, unit: ' ms' },
+  { key: 'tolerance', label: 'Release tolerance', min: 300, max: 3000, step: 50, unit: ' ms' },
+]
+const materials: Record<Material, string> = {
+  liquid: 'Liquid Glass',
+  silver: 'Polished Silver',
+  titanium: 'Titanium',
+  graphite: 'Graphite',
+  frosted: 'Frosted Glass',
+}
+const savedKey = 'studio-kranz-crown-settings-v1'
+const tabs = ['Geometry', 'Motion', 'Clutch'] as const
+
+function readSettings(): CrownSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(savedKey) ?? '{}')
+    const settings = { ...defaultSettings }
+    for (const { key, min, max } of [...geometry, transparency, ...motion, ...clutch]) {
+      if (typeof saved[key] === 'number' && Number.isFinite(saved[key])) {
+        settings[key] = Math.max(min, Math.min(max, saved[key]))
+      }
+    }
+    if (Object.hasOwn(materials, saved.material)) settings.material = saved.material
+    if (saved.clutch === 'momentary' || saved.clutch === 'sustained') settings.clutch = saved.clutch
+    if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
+    return settings
+  } catch {
+    return defaultSettings
+  }
+}
+
+function Tuning({ settings, change }: { settings: CrownSettings; change: (value: CrownSettings) => void }) {
+  const [tab, setTab] = useState<typeof tabs[number]>('Geometry')
+  const [message, setMessage] = useState('')
+  const fieldPrefix = useId()
+  const update = <K extends keyof CrownSettings>(key: K, value: CrownSettings[K]) => {
+    change({ ...settings, [key]: value })
+    setMessage('')
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(savedKey, JSON.stringify(settings))
+      setMessage('Settings saved on this device.')
+    } catch {
+      setMessage('Storage is unavailable. Export settings to keep a copy.')
+    }
+  }
+
+  function download() {
+    const file = new Blob([JSON.stringify({ version: 1, ...settings }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'studio-kranz-crown-settings.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setMessage('Settings exported.')
+  }
+
+  function slider({ key, label, min, max, step = 1, unit = '' }: Slider) {
+    const value = settings[key]
+    const display = step < 1 ? value.toFixed(2) : value
+    const id = `${fieldPrefix}-${key}`
+    return <label className="range" key={key} htmlFor={id}>
+      <span><span>{label}</span><output aria-hidden="true">{display}{unit}</output></span>
+      <input id={id} type="range" min={min} max={max} step={step} value={value}
+        aria-valuetext={`${display}${unit}`}
+        style={{ '--range-fill': `${(value - min) / (max - min) * 100}%` } as CSSProperties}
+        onChange={event => update(key, Number(event.target.value))} />
+    </label>
+  }
+
+  return <aside className="tuning panel" id="live-tuning" aria-labelledby="tuning-title">
+    <div className="tuning-heading">
+      <span className="tuning-icon"><SlidersHorizontal size={17} /></span>
+      <div><h2 id="tuning-title">Live tuning</h2><p>Changes apply to the dial immediately.</p></div>
+      <button className="reset icon-button" title="Reset tuning" aria-label="Reset tuning" onClick={() => { change(defaultSettings); setMessage('Defaults restored.') }}><RotateCcw size={16} /></button>
+    </div>
+    <div className="tuning-tabs" role="tablist" aria-label="Tuning categories">
+      {tabs.map((name, index) => <button role="tab" key={name} id={`tab-${name}`} aria-controls={`settings-${name}`} aria-selected={tab === name}
+        tabIndex={tab === name ? 0 : -1} onClick={() => setTab(name)} onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
+          setTab(tabs[next])
+          document.getElementById(`tab-${tabs[next]}`)?.focus()
+        }}>{name}</button>)}
+    </div>
+    {tabs.map(name => <div key={name} role="tabpanel" className="tuning-fields" id={`settings-${name}`} aria-labelledby={`tab-${name}`} hidden={tab !== name}>
+      {name === 'Geometry' && <>
+        {geometry.map(slider)}
+        <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
+        <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
+          {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
+        {slider(transparency)}
+        <label className="switch-label"><span>Adaptive appearance</span><input type="checkbox" checked={settings.adaptive} onChange={event => update('adaptive', event.target.checked)} /></label>
+      </>}
+      {name === 'Motion' && <>
+        {motion.map(slider)}
+        <p className="tuning-note">Drag slowly for precise scrolling. Moving faster increases the distance traveled through the portfolio.</p>
+      </>}
+      {name === 'Clutch' && <>
+        <label className="select-label"><span>Clutch mode</span><select value={settings.clutch} onChange={event => update('clutch', event.target.value as CrownSettings['clutch'])}>
+          <option value="momentary">Momentary</option><option value="sustained">Sustained</option>
+        </select></label>
+        {clutch.map(slider)}
+        <p className="tuning-note">{settings.clutch === 'momentary' ? 'Lift and regrip within the release window to resume browsing. Interacting with the chooser gives you time to confirm.' : 'The chooser stays open after you lift. Pick a checkpoint or dismiss it when you’re done.'}</p>
+      </>}
+    </div>)}
+    <div className="tuning-actions">
+      <button className="button button-primary" onClick={save}><Save size={14} /> Save settings</button>
+      <button className="button button-quiet" onClick={download}><Download size={15} /> Export</button>
+    </div>
+    {message && <p className="tuning-status" role="status">{message}</p>}
+    <a className="mobile-tuning" href="#crown-simulator">Back to simulator</a>
+  </aside>
+}
+
+export default function CrownLab() {
+  const [settings, setSettings] = useState(defaultSettings)
+  const [reduced, setReduced] = useState(false)
+  const [stageSize, setStageSize] = useState({ width: 780, height: 333 })
+  const [active, setActive] = useState('overview')
+  const [progress, setProgress] = useState(0)
+  const stage = useRef<HTMLDivElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
+  const sections = useRef(new Map<string, HTMLElement>())
+  const remainder = useRef(0)
+  const navigation = useRef<HTMLDialogElement>(null)
+  const navButton = useRef<HTMLButtonElement>(null)
+  const [nativeScroll, setNativeScroll] = useState(false)
+
+  useEffect(() => {
+    setSettings(readSettings())
+    const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReduced(media.matches)
+    sync()
+    if (media.addEventListener) media.addEventListener('change', sync)
+    else media.addListener(sync)
+    const resize = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setStageSize({ width, height })
+    })
+    if (stage.current) resize.observe(stage.current)
+    return () => {
+      if (media.removeEventListener) media.removeEventListener('change', sync)
+      else media.removeListener(sync)
+      resize.disconnect()
+    }
+  }, [])
+
+  function scrollState() {
+    const pane = viewport.current
+    if (!pane) return
+    const max = pane.scrollHeight - pane.clientHeight
+    setProgress(max <= 0 ? 0 : Math.min(1, pane.scrollTop / max))
+    let latest = checkpoints[0].id
+    for (const item of checkpoints) {
+      const section = sections.current.get(item.id)
+      if (section && section.offsetTop <= pane.scrollTop + 36) latest = item.id
+    }
+    setActive(latest)
+    setNativeScroll(pane.scrollTop > 0)
+  }
+
+  function scrollBy(pixels: number) {
+    const pane = viewport.current
+    if (!pane) return
+    const start = pane.scrollTop
+    const requested = start + pixels + remainder.current
+    const end = Math.max(0, Math.min(requested, pane.scrollHeight - pane.clientHeight))
+    pane.scrollTop = end
+    remainder.current = end === requested ? end - pane.scrollTop : 0
+    scrollState()
+  }
+
+  function select(id: string) {
+    const section = sections.current.get(id)
+    if (!section || !viewport.current) return
+    viewport.current.scrollTop = section.offsetTop
+    remainder.current = 0
+    scrollState()
+  }
+
+  function sectionRef(id: string) {
+    return (element: HTMLElement | null) => {
+      if (element) sections.current.set(id, element)
+      else sections.current.delete(id)
+    }
+  }
+
+  return <div className="crown-lab">
+    <a href="#crown-lab-main" className="skip">Skip to experiment</a>
+    <header className="topbar"><div className="frame topbar-inner">
+      <div className="brand"><Link href="/" aria-label="Studio Kranz portfolio"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> STUDIO KRANZ</Link><span className="brand-divider" /><span className="brand-lab">Interaction Lab</span></div>
+      <button className="button nav-button" ref={navButton} onClick={() => navigation.current?.showModal()}><List size={16} /> <span>Conventional nav</span></button>
+    </div></header>
+    <main className="frame" id="crown-lab-main">
+      <div className="introduction">
+        <div className="intro-meta"><span><i /> INTERACTION PROTOTYPE</span><span className="review-pill">LIVE PROTOTYPE</span></div>
+        <h1>Universal Adaptive Crown</h1>
+        <p>A tactile navigation experiment for the Studio Kranz portfolio.</p>
+        <a className="mobile-tuning" href="#live-tuning"><SlidersHorizontal size={14} /> Live tuning</a>
+      </div>
+      <div className="workbench">
+        <div className="experiment-column">
+          <section className="experiment panel" id="crown-simulator" aria-labelledby="experiment-title">
+            <header className="experiment-heading"><div><Focus size={17} /><h2 id="experiment-title">Crown simulator</h2></div><span className="live"><i /> LIVE</span></header>
+            <div className="stage" ref={stage}>
+              <div className="stage-grid" aria-hidden="true" />
+              <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
+              <div className="stage-label"><span>PORTFOLIO VIEW</span><span>{reduced ? 'REDUCED MOTION' : 'TOUCH / POINTER'}</span></div>
+              <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}>
+                <section className="portfolio-section overview" ref={sectionRef('overview')}>
+                  <span className="portfolio-kicker">STUDIO KRANZ / WORK</span>
+                  <h3>Selected<br />work<span>.</span></h3>
+                  <p>Experiments in art direction, digital experience and industrial design.</p>
+                  <button className="text-button" onClick={() => select('monolith')}><ArrowDown size={15} /> Explore projects</button>
+                </section>
+                {projects.map((project, index) => <section className="portfolio-section project-section" key={project.id} ref={sectionRef(project.id)}>
+                  <img src={project.image} alt="" />
+                  <div><span className="portfolio-kicker">PROJECT 0{index + 1}</span><h3>{project.title}<span>.</span></h3><p>{project.summary}</p></div>
+                </section>)}
+                <section className="portfolio-section" ref={sectionRef('process')}>
+                  <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
+                </section>
+                <section className="portfolio-section" ref={sectionRef('notes')}>
+                  <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Try a slow vertical drag, then a fast one. Lift and regrip the clutch while browsing checkpoints.</p>
+                </section>
+              </div>
+              <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
+              <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height} progress={progress}
+                context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
+                reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} />
+            </div>
+            <footer className="gesture-guide" aria-label="Gesture guide">
+              <span><ArrowLeftRight size={15} /> <b>Drag left</b> to reveal</span>
+              <span><ArrowDownUp size={15} /> <b>Drag vertically</b> to scroll</span>
+              <span><Hand size={15} /> <b>Hold</b> to open clutch</span>
+            </footer>
+          </section>
+          <section className="samples" aria-labelledby="samples-title">
+            <div className="samples-heading"><h2 id="samples-title">Portfolio checkpoints</h2><span>SYNTHETIC CONTENT</span></div>
+            <div className="project-grid">
+              {projects.map((project, index) => <button key={project.id} className="crown-lab-project-card panel" onClick={() => { select(project.id); stage.current?.scrollIntoView({ block: 'nearest' }) }}>
+                <div className="project-image"><img src={project.image} alt="" /><span>0{index + 1}</span><ArrowUpRight size={17} /></div>
+                <div className="project-caption"><strong>{project.title}</strong><span>{project.type}</span></div>
+              </button>)}
+            </div>
+          </section>
+        </div>
+        <Tuning settings={settings} change={setSettings} />
+      </div>
+      <footer className="page-footer"><span>Studio Kranz Interaction Lab</span><span><Circle size={8} /> Standalone prototype · 07 Dec 2026 proposal</span></footer>
+    </main>
+    <dialog ref={navigation} className="navigation-dialog" aria-labelledby="navigation-title" onClose={() => navButton.current?.focus()}
+      onClick={event => { if (event.target === event.currentTarget) navigation.current?.close() }}>
+      <div className="navigation-inner">
+        <div className="navigation-heading"><h2 id="navigation-title">Portfolio navigation</h2><button aria-label="Close navigation" className="icon-button" onClick={() => navigation.current?.close()}><X size={18} /></button></div>
+        <nav aria-label="Conventional portfolio navigation">
+          {checkpoints.map(item => <button key={item.id} aria-current={item.id === active ? 'location' : undefined} onClick={() => { select(item.id); navigation.current?.close(); stage.current?.scrollIntoView({ block: 'nearest' }) }}>
+            <span>{item.label}</span><small>{item.kind}</small><ArrowUpRight size={15} />
+          </button>)}
+        </nav>
+      </div>
+    </dialog>
+  </div>
+}
