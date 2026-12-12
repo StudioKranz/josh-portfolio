@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CrownContext, CrownItem, CrownSettings } from './crownConfig'
 import './crown.css'
 
@@ -15,17 +15,20 @@ const rimFlutes = Array.from({ length: fluteCount }, (_, index) => {
   }
 })
 
+type Position = 0 | 0.5 | 1
+const positionFor = (value: number): Position => value < 0.25 ? 0 : value < 0.75 ? 0.5 : 1
+const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
+const bankSpace = 126
+
 type Geometry = { size: number; edge: number; alpha: number; angle: number; thickness: number; reach: number }
 type Gesture = {
   pointer: number
-  x: number
   y: number
   startX: number
   startY: number
-  startReveal: number
+  startPosition: Position
   startCandidate: number
-  startedClutched: boolean
-  axis: 'pending' | 'reveal' | 'scroll' | 'browse-x' | 'browse-y'
+  axis: 'pending' | 'reveal' | 'scroll' | 'browse'
   time: number
 }
 
@@ -48,15 +51,16 @@ export function AdaptiveCrown({
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
   const [reveal, setReveal] = useState(0)
+  const [position, setPosition] = useState<Position>(0)
   const [candidate, setCandidate] = useState<number | null>(null)
-  const [phase, setPhase] = useState<'rest' | 'engaged' | 'scrolling' | 'revealing' | 'clutch'>('rest')
+  const [phase, setPhase] = useState<'rest' | 'engaged' | 'scrolling' | 'revealing'>('rest')
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
   const gesture = useRef<Gesture | null>(null)
   const timers = useRef({ hold: 0, release: 0, settle: 0 })
   const input = useRef<HTMLButtonElement>(null)
   const fraction = useRef(0)
-  const clutchIndex = useRef<number | null>(null)
+  const heldReturn = useRef<Position | null>(null)
   const help = useId()
   const explorer = useId()
 
@@ -78,20 +82,32 @@ export function AdaptiveCrown({
     thickness: settings.thickness,
     reach: settings.reach,
   }
-  const opening = fraction.current
-  const theta = blend(geometry.angle, 0, reveal)
-  const visibleHalf = geometry.size / 2 * Math.cos(theta * Math.PI / 180)
-  const inset = blend(geometry.edge - visibleHalf, geometry.size / 2 + 14, reveal)
+  const middleAngle = 36
+  const towardMiddle = clamp(reveal * 2, 0, 1)
+  const towardFull = clamp(reveal * 2 - 1, 0, 1)
+  const theta = blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
+  const cosine = Math.cos(theta * Math.PI / 180)
+  const fullSize = Math.min(geometry.size, Math.max(96, width - bankSpace - 14))
+  const diameter = blend(geometry.size, fullSize, towardFull)
+  const visibleHalf = diameter / 2 * cosine
+  const protrusion = blend(geometry.edge, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
+  const inset = blend(protrusion - visibleHalf, fullSize / 2 + bankSpace, towardFull)
+  const hitRight = towardFull * (bankSpace - 5)
+  const showBank = position === 1 && reveal > 0.85
   const scrollProgress = clamp(progress, 0, 1)
   const dialStyle = {
-    '--dial-size': `${geometry.size}px`,
+    '--dial-size': `${diameter}px`,
+    '--dial-bank-space': `${bankSpace}px`,
+    '--dial-scene-opacity': position === 0 && phase === 'rest' ? 0.46 : 1,
+    '--dial-readout-opacity': clamp((reveal - 0.21) / 0.25, 0, 1),
     '--dial-inset': `${inset}px`,
     '--dial-rotation': `${theta}deg`,
     '--dial-spin': `${reducedMotion ? 0 : scrollProgress * 1080}deg`,
-    '--dial-flat-scale': Math.max(0.065, Math.cos(theta * Math.PI / 180)),
+    '--dial-flat-scale': Math.max(0.065, cosine),
     '--dial-thickness': `${geometry.thickness}px`,
     '--dial-alpha': clamp(geometry.alpha + (adaptive ? (phase === 'rest' ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
-    '--dial-hit-width': `${Math.min(width, Math.max(56, inset + visibleHalf + geometry.thickness / 2 + 8))}px`,
+    '--dial-hit-right': `${hitRight}px`,
+    '--dial-hit-width': `${Math.min(width - hitRight, Math.max(56, inset + visibleHalf + geometry.thickness / 2 + 8 - hitRight))}px`,
     '--dial-reach': `${geometry.reach}%`,
     '--progress-angle': `${scrollProgress * 288}deg`,
   } as CSSProperties
@@ -101,52 +117,41 @@ export function AdaptiveCrown({
     setReveal(fraction.current)
   }
 
-  function writeCandidate(next: number | null) {
-    clutchIndex.current = next
-    setCandidate(next)
-  }
-
-  function animateReveal(next: number) {
+  function land(next: Position) {
     clearTimeout(timers.current.settle)
     setSettling(!reducedMotion)
+    setPosition(next)
     writeReveal(next)
+    if (next !== 1) setCandidate(null)
     timers.current.settle = window.setTimeout(() => setSettling(false), 260)
   }
 
-  function closeClutch(restoreFocus = false) {
-    clearTimeout(timers.current.hold)
+  function clearHoldReturn() {
     clearTimeout(timers.current.release)
-    writeCandidate(null)
-    setPhase('rest')
-    animateReveal(0)
-    if (!gesture.current) setFrozen(null)
-    if (restoreFocus) input.current?.focus()
+    heldReturn.current = null
   }
 
-  function openClutch(index = selectedIndex) {
-    if (!items.length) return
-    clearTimeout(timers.current.release)
-    writeCandidate(index)
-    setPhase('clutch')
-    animateReveal(1)
-  }
-
-  function applyCandidate() {
-    const item = clutchIndex.current === null ? undefined : items[clutchIndex.current]
-    if (!item) return
+  function choose(item: CrownItem) {
+    clearHoldReturn()
     onSelect(item.id)
-    closeClutch(true)
+    setCandidate(null)
   }
 
-  function queueRelease() {
-    clearTimeout(timers.current.release)
-    if (settings.clutch === 'momentary') {
-      timers.current.release = window.setTimeout(() => closeClutch(), settings.tolerance)
-    }
+  function backToLabels() {
+    clearHoldReturn()
+    land(0.5)
+    input.current?.focus({ preventScroll: true })
   }
 
-  function changeCandidate(next: number) {
-    if (items.length) writeCandidate(clamp(next, 0, items.length - 1))
+  function activate() {
+    clearHoldReturn()
+    const choice = candidate === null ? undefined : items[candidate]
+    if (position === 1 && choice) choose(choice)
+    else land(position === 1 ? 0.5 : positionFor(position + 0.5))
+  }
+
+  function previewCandidate(index: number) {
+    if (items.length) setCandidate(clamp(index, 0, items.length - 1))
   }
 
   function start(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -156,17 +161,20 @@ export function AdaptiveCrown({
     clearTimeout(timers.current.settle)
     setSettling(false)
     setFrozen(geometry)
-    const explored = clutchIndex.current !== null
-    gesture.current = {
-      pointer: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX,
-      startY: event.clientY, startReveal: opening, startCandidate: clutchIndex.current ?? selectedIndex,
-      startedClutched: explored, axis: 'pending', time: event.timeStamp,
+    setPhase('engaged')
+    const drag: Gesture = {
+      pointer: event.pointerId, y: event.clientY, startX: event.clientX,
+      startY: event.clientY, startPosition: position, startCandidate: candidate ?? selectedIndex,
+      axis: 'pending', time: event.timeStamp,
     }
-    if (!explored) {
-      setPhase('engaged')
-      writeReveal(Math.max(0.07, opening))
+    gesture.current = drag
+    if (position === 0.5) {
       timers.current.hold = window.setTimeout(() => {
-        if (gesture.current?.axis === 'pending') openClutch()
+        if (gesture.current !== drag || drag.axis !== 'pending') return
+        heldReturn.current = settings.clutch === 'momentary' ? 0.5 : null
+        drag.startPosition = 1
+        drag.axis = 'browse'
+        land(1)
       }, settings.hold)
     }
   }
@@ -183,21 +191,20 @@ export function AdaptiveCrown({
       if (Math.hypot(x, y) < settings.threshold) return
       if (x < y * settings.axisBias && y < x * settings.axisBias && Math.max(x, y) < settings.threshold * 2.5) return
       clearTimeout(timers.current.hold)
-      drag.axis = clutchIndex.current !== null ? (x >= y ? 'browse-x' : 'browse-y') : x >= y ? 'reveal' : 'scroll'
+      drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : 'scroll'
       if (drag.axis === 'reveal') setPhase('revealing')
       if (drag.axis === 'scroll') setPhase('scrolling')
     }
 
     if (drag.axis === 'reveal') {
-      writeReveal(drag.startReveal - totalX / Math.max(100, geometry.size * 0.7))
+      writeReveal(drag.startPosition - totalX / Math.max(100, geometry.size * 0.7))
     } else if (drag.axis === 'scroll') {
       const dy = event.clientY - drag.y
       const elapsed = Math.max(8, event.timeStamp - drag.time)
       const speed = Math.max(0, Math.abs(dy) / elapsed - 0.16)
       onScrollBy(-dy * settings.sensitivity * (1 + Math.min(speed, 3.5) * settings.acceleration))
     } else {
-      const travel = drag.axis === 'browse-y' ? -totalY : -totalX
-      changeCandidate(drag.startCandidate + Math.round(travel / 42))
+      previewCandidate(drag.startCandidate + Math.round(-totalY / 42))
     }
     drag.y = event.clientY
     drag.time = event.timeStamp
@@ -209,48 +216,51 @@ export function AdaptiveCrown({
     gesture.current = null
     clearTimeout(timers.current.hold)
     setFrozen(null)
-    if (clutchIndex.current !== null) {
-      // A fresh tap within the grace period lets the reviewer use the choice buttons at their own pace.
-      if (drag.startedClutched && drag.axis === 'pending' && !cancel) clearTimeout(timers.current.release)
-      else queueRelease()
-      return
-    }
     setPhase('rest')
-    if (cancel || drag.axis === 'scroll') animateReveal(drag.startReveal)
-    else if (drag.axis === 'pending') animateReveal(drag.startReveal > 0.5 ? 0 : 1)
+    if (drag.axis === 'reveal') {
+      if (!cancel) clearHoldReturn()
+      land(cancel ? drag.startPosition : positionFor(fraction.current))
+    } else if (drag.axis === 'pending' && !cancel) {
+      clearHoldReturn()
+      land(drag.startPosition === 1 ? 0.5 : positionFor(drag.startPosition + 0.5))
+    }
+    const returnTo = heldReturn.current
+    if (returnTo !== null) {
+      timers.current.release = window.setTimeout(() => {
+        heldReturn.current = null
+        land(returnTo)
+      }, settings.tolerance)
+    }
   }
 
   function keyboard(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     switch (event.key) {
       case 'ArrowLeft':
-      case 'ArrowRight': {
-        const direction = event.key === 'ArrowLeft' ? 1 : -1
-        if (candidate !== null) changeCandidate(candidate + direction)
-        else animateReveal(opening + direction * 0.2)
+      case 'ArrowRight':
+        clearHoldReturn()
+        land(positionFor(position + (event.key === 'ArrowLeft' ? 0.5 : -0.5)))
         break
-      }
       case 'ArrowUp':
       case 'ArrowDown': {
         const direction = event.key === 'ArrowDown' ? 1 : -1
-        if (candidate !== null) changeCandidate(candidate + direction)
-        else onScrollBy(direction * 40)
+        if (position === 1) {
+          clearHoldReturn()
+          previewCandidate((candidate ?? selectedIndex) + direction)
+        } else onScrollBy(direction * 40)
         break
       }
       case 'PageUp':
       case 'PageDown':
-        onScrollBy(event.key === 'PageDown' ? 260 : -260)
+        if (position !== 1) onScrollBy(event.key === 'PageDown' ? 260 : -260)
         break
       case ' ':
-        if (candidate !== null) applyCandidate()
-        else openClutch()
-        break
       case 'Enter':
-        if (candidate !== null) applyCandidate()
-        else animateReveal(opening > 0.5 ? 0 : 1)
+        activate()
         break
       case 'Escape':
-        closeClutch()
+        clearHoldReturn()
+        land(position === 1 ? 0.5 : 0)
         break
       default:
         return
@@ -259,38 +269,24 @@ export function AdaptiveCrown({
   }
 
   useEffect(() => {
-    const resetOutside = (event: PointerEvent) => {
-      if (event.target instanceof Element && !event.target.closest('.adaptive-crown') && !gesture.current) {
-        if (clutchIndex.current !== null && settings.clutch === 'sustained') return
-        if (clutchIndex.current === null && fraction.current > 0) {
-          fraction.current = 0
-          setReveal(0)
-          setPhase('rest')
-        }
-      }
-    }
-    window.addEventListener('pointerdown', resetOutside)
-    return () => window.removeEventListener('pointerdown', resetOutside)
-  }, [settings.clutch])
-
-  useEffect(() => {
     const element = input.current
     if (!element) return
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY === 0 || gesture.current || clutchIndex.current !== null) return
+      if (event.ctrlKey || event.deltaY === 0 || gesture.current || position === 1) return
       event.preventDefault()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
       onScrollBy(event.deltaY * scale * settings.sensitivity)
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [onScrollBy, settings.sensitivity])
+  }, [onScrollBy, position, settings.sensitivity])
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling}
-      data-phase={phase} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Drag left to reveal the dial. Drag vertically to turn it and scroll. Hold to browse checkpoints, then confirm your choice. With a keyboard, use the arrow keys, Space to browse, Enter to confirm, and Escape to close.</p>
+      data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
+      <p className="sr-only" id={help}>Drag left through the labeled view to browse neighboring dials. Drag vertically at the edge or in the labeled view to scroll. Hold in the labeled view for quick browsing. Use Left and Right to move between positions. In Browse, choose a dial or use Up and Down and Enter.</p>
+      <span className="sr-only" role="status">{positionName[position]} position{position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}</span>
       <div className="dial-scene" aria-hidden="true">
         <div className="dial-object">
           <div className="dial-rotor">
@@ -314,26 +310,27 @@ export function AdaptiveCrown({
           </div>
         </div>
       </div>
-      <button className="dial-hit" aria-label="Adaptive Crown dial" aria-describedby={help} aria-expanded={candidate !== null}
-        aria-controls={candidate === null ? undefined : explorer} ref={input}
+      <button className="dial-hit" aria-label="Adaptive Crown dial" aria-describedby={help} aria-expanded={showBank}
+        aria-controls={showBank ? explorer : undefined} ref={input}
         onPointerDown={start} onPointerMove={move} onPointerUp={event => finish(event)}
         onLostPointerCapture={event => finish(event, true)} onPointerCancel={event => finish(event, true)}
-        onKeyDown={keyboard} onClick={event => { if (event.detail === 0) animateReveal(opening > 0.5 ? 0 : 1) }}>
+        onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }}>
         <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
       </button>
-      {candidate !== null && items[candidate] && (
-        <div className="dial-explorer" id={explorer} aria-label="Browse Crown checkpoints"
-          onPointerDown={() => clearTimeout(timers.current.release)}
-          onPointerEnter={event => { if (event.pointerType === 'mouse') clearTimeout(timers.current.release) }}
-          onFocus={() => clearTimeout(timers.current.release)}
-          onKeyDown={event => { if (event.key === 'Escape') closeClutch(true) }}>
-          <div className="explorer-header"><span>CLUTCH DISENGAGED</span><button aria-label="Close checkpoint browser" onClick={() => closeClutch(true)}><X size={15} /></button></div>
-          <div className="explorer-options">
-            <button className="neighbor-dial" aria-label="Previous checkpoint" disabled={candidate === 0} onClick={() => changeCandidate(candidate - 1)}><ChevronLeft size={17} /></button>
-            <div aria-live="polite"><small>{items[candidate].kind}</small><strong>{items[candidate].label}</strong></div>
-            <button className="neighbor-dial" aria-label="Next checkpoint" disabled={candidate === items.length - 1} onClick={() => changeCandidate(candidate + 1)}><ChevronRight size={17} /></button>
+      {showBank && (
+        <div className="dial-bank" id={explorer} aria-label="Neighboring Crown dials" role="group"
+          onPointerDown={clearHoldReturn} onFocus={clearHoldReturn}
+          onKeyDown={event => { if (event.key === 'Escape') backToLabels() }}>
+          <header><span>BROWSE</span><button type="button" aria-label="Back to labeled crown" onClick={backToLabels}><ChevronRight size={15} /></button></header>
+          <div className="dial-bank-items">
+            {items.map((item, index) => (
+              <button key={item.id} type="button" aria-current={item.id === selectedId ? 'location' : undefined}
+                data-preview={index === candidate} onClick={() => choose(item)}>
+                <span className="neighbor-dial" data-kind={item.kind} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            ))}
           </div>
-          <button className="explorer-confirm" onClick={applyCandidate}><Check size={15} /> Go to checkpoint</button>
         </div>
       )}
     </div>
