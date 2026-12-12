@@ -61,6 +61,8 @@ export function AdaptiveCrown({
   const input = useRef<HTMLButtonElement>(null)
   const fraction = useRef(0)
   const heldReturn = useRef<Position | null>(null)
+  const bankPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
+  const bankActivation = useRef<{ button: HTMLButtonElement; time: number } | null>(null)
   const help = useId()
   const explorer = useId()
 
@@ -152,6 +154,24 @@ export function AdaptiveCrown({
 
   function previewCandidate(index: number) {
     if (items.length) setCandidate(clamp(index, 0, items.length - 1))
+  }
+
+  function startBankPress(event: ReactPointerEvent<HTMLDivElement>) {
+    clearHoldReturn()
+    if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element)) return
+    const button = event.target.closest('button')
+    if (button) bankPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function finishBankPress(event: ReactPointerEvent<HTMLDivElement>) {
+    const press = bankPress.current
+    if (!press || event.pointerId !== press.pointer) return
+    bankPress.current = null
+    // Some mobile browsers omit the click immediately after a captured Crown drag.
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9 ||
+        !press.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    press.button.click()
+    bankActivation.current = { button: press.button, time: event.timeStamp }
   }
 
   function start(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -319,7 +339,18 @@ export function AdaptiveCrown({
       </button>
       {showBank && (
         <div className="dial-bank" id={explorer} aria-label="Neighboring Crown dials" role="group"
-          onPointerDown={clearHoldReturn} onFocus={clearHoldReturn}
+          onPointerDown={startBankPress} onPointerUp={finishBankPress}
+          onPointerCancel={event => { if (bankPress.current?.pointer === event.pointerId) bankPress.current = null }}
+          onClickCapture={event => {
+            const activated = bankActivation.current
+            if (!activated || event.detail === 0 || !(event.target instanceof Element) ||
+                !activated.button.contains(event.target) || event.timeStamp - activated.time > 650) return
+            const click = event.nativeEvent as PointerEvent
+            if (click.pointerType && click.pointerType !== 'touch') return
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+          onFocus={clearHoldReturn}
           onKeyDown={event => { if (event.key === 'Escape') backToLabels() }}>
           <header><span>BROWSE</span><button type="button" aria-label="Back to labeled crown" onClick={backToLabels}><ChevronRight size={15} /></button></header>
           <div className="dial-bank-items">
