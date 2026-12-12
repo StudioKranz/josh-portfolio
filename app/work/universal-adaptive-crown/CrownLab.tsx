@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useId, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Layers2,
   Layers3, List, Maximize, Minimize, RotateCcw, Save, SlidersHorizontal, X,
@@ -180,6 +180,8 @@ export default function CrownLab() {
   const navigation = useRef<HTMLDialogElement>(null)
   const navButton = useRef<HTMLButtonElement>(null)
   const tuningButton = useRef<HTMLButtonElement>(null)
+  const tuningPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
+  const tuningTap = useRef<{ button: HTMLButtonElement; time: number } | null>(null)
   const [nativeScroll, setNativeScroll] = useState(false)
 
   useEffect(() => {
@@ -205,6 +207,23 @@ export default function CrownLab() {
   function closeTuning() {
     setTuningOpen(false)
     tuningButton.current?.focus({ preventScroll: true })
+  }
+
+  function startTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!fullScreen || event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button')
+    if (button) tuningPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function finishTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
+    const press = tuningPress.current
+    if (!press || press.pointer !== event.pointerId) return
+    tuningPress.current = null
+    // A captured Crown drag can suppress the next native touch click.
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9 ||
+        !press.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    press.button.click()
+    tuningTap.current = { button: press.button, time: event.timeStamp }
   }
 
   useEffect(() => {
@@ -273,7 +292,22 @@ export default function CrownLab() {
     }
   }
 
-  return <div className="crown-lab" data-fullscreen={fullScreen}>
+  return <div className="crown-lab" data-fullscreen={fullScreen}
+    onPointerDown={startTuningPress} onPointerUp={finishTuningPress}
+    onPointerMove={event => {
+      const press = tuningPress.current
+      if (press?.pointer === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9) tuningPress.current = null
+    }}
+    onPointerCancel={event => { if (tuningPress.current?.pointer === event.pointerId) tuningPress.current = null }}
+    onClickCapture={event => {
+      const tap = tuningTap.current
+      if (!tap || event.detail === 0 || !(event.target instanceof Element) ||
+          !tap.button.contains(event.target) || event.timeStamp - tap.time > 650) return
+      const click = event.nativeEvent as PointerEvent
+      if (click.pointerType && click.pointerType !== 'touch') return
+      event.preventDefault()
+      event.stopPropagation()
+    }}>
     <a href="#crown-lab-main" className="skip">Skip to experiment</a>
     <header className="topbar"><div className="frame topbar-inner">
       <div className="brand"><Link href="/" aria-label="Studio Kranz portfolio"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> STUDIO KRANZ</Link><span className="brand-divider" /><span className="brand-lab">Interaction Lab</span></div>
