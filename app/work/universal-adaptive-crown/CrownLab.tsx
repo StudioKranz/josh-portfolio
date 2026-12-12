@@ -250,6 +250,7 @@ export default function CrownLab() {
       if (!stageElement) return
       const { width, height, right } = stageElement.getBoundingClientRect()
       setStageSize({ width, height, dockOffset: Math.max(0, document.documentElement.clientWidth - right) })
+      scrollState()
     }
     const resize = new ResizeObserver(measure)
     if (stageElement) resize.observe(stageElement)
@@ -290,12 +291,22 @@ export default function CrownLab() {
     return requested - end
   }
 
-  function select(id: string) {
-    const section = sections.current.get(id)
-    if (!section || !viewport.current) return
-    viewport.current.scrollTop = section.offsetTop
+  function jumpTo(pixels: number) {
+    const pane = viewport.current
+    if (!pane) return
+    pane.scrollTop = pixels
     remainder.current = 0
     scrollState()
+  }
+
+  function scrollToProgress(next: number) {
+    const pane = viewport.current
+    if (pane) jumpTo(next * (pane.scrollHeight - pane.clientHeight))
+  }
+
+  function select(id: string) {
+    const section = sections.current.get(id)
+    if (section) jumpTo(section.offsetTop)
   }
 
   function sectionRef(id: string) {
@@ -378,7 +389,7 @@ export default function CrownLab() {
                     <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
                   </section>
                   <section className="portfolio-section" ref={sectionRef('notes')}>
-                    <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll with the small Crown, or tap or hold it for finer control. Pull left to reveal ticks and browse neighboring dials.</p>
+                    <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Slide the Crown along the edge to move through the page. Drag beside it or hold it for finer scrolling. Pull left to reveal ticks and browse dials.</p>
                   </section>
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
@@ -386,11 +397,11 @@ export default function CrownLab() {
               <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
-                reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} />
+                reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} onScrollTo={scrollToProgress} />
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
               <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>
-              <span><ArrowDownUp size={15} /> <b>Screen edge</b> to scroll</span>
+              <span><ArrowDownUp size={15} /> <b>Slide the Crown</b> to navigate</span>
               <span><Layers2 size={15} /> <b>Pull farther</b> to browse</span>
             </footer>
           </section>
