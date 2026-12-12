@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CrownContext, CrownItem, CrownSettings } from './crownConfig'
@@ -21,6 +21,7 @@ const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
 const middleResistance = 24
 const edgeDropZone = 28
+const edgeIdleDelay = 1200
 const gridInset = 12
 const gridTop = 54
 const gridGap = 9
@@ -66,8 +67,10 @@ export function AdaptiveCrown({
   const [phase, setPhase] = useState<'rest' | 'engaged' | 'scrolling' | 'revealing'>('rest')
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
+  const [edgeIdle, setEdgeIdle] = useState(false)
+  const [hovering, setHovering] = useState(false)
   const gesture = useRef<Gesture | null>(null)
-  const timers = useRef({ hold: 0, release: 0, settle: 0 })
+  const timers = useRef({ hold: 0, release: 0, settle: 0, idle: 0 })
   const input = useRef<HTMLButtonElement>(null)
   const fraction = useRef(0)
   const heldReturn = useRef<Position | null>(null)
@@ -81,6 +84,17 @@ export function AdaptiveCrown({
     const pending = timers.current
     return () => Object.values(pending).forEach(clearTimeout)
   }, [])
+
+  const wakeEdge = useCallback(() => {
+    clearTimeout(timers.current.idle)
+    setEdgeIdle(false)
+    timers.current.idle = window.setTimeout(() => setEdgeIdle(true), edgeIdleDelay)
+  }, [])
+
+  const scrollActivity = scrollOffset ?? progress
+  useEffect(() => {
+    wakeEdge()
+  }, [hovering, phase, position, scrollActivity, wakeEdge])
 
   const adaptive = settings.adaptive
   const size = Math.min(
@@ -120,7 +134,8 @@ export function AdaptiveCrown({
   const fullHit = Math.max(44, fullSize + 10)
   const scrollProgress = clamp(progress, 0, 1)
   const spin = scrollOffset === undefined ? scrollProgress * 1080 : scrollOffset * 0.82
-  const isIdle = phase === 'rest'
+  const edgeFaded = position === 0 && phase === 'rest' && edgeIdle && !hovering
+  const isIdle = position === 0 ? edgeFaded : phase === 'rest'
   const dockFade = (1 - clamp(reveal / 0.23, 0, 1)) * (isIdle ? 0.42 : 0.92)
   const glassReach = 20 + Math.min(geometry.edge, 50) * 0.38
   const stretch = reducedMotion ? 0 : Math.min(reveal * 290, 38)
@@ -136,7 +151,8 @@ export function AdaptiveCrown({
     '--dial-grid-gap': `${gridGap}px`,
     '--dial-tile-label-height': `${tileLabelHeight}px`,
     '--dial-bank-opacity': clamp((towardFull - 0.18) / 0.72, 0, 1),
-    '--dial-scene-opacity': position === 0 && isIdle ? 0.46 : 1,
+    '--dial-scene-opacity': edgeFaded ? 0.46 : 1,
+    '--dial-fade-duration': position === 0 && !edgeFaded ? '0s' : '.2s',
     '--dial-readout-opacity': clamp((reveal - 0.21) / 0.25, 0, 1) * (1 - towardFull),
     '--dial-inset': `${inset - dockShift}px`,
     '--dial-top': `${centerTop}px`,
@@ -147,7 +163,7 @@ export function AdaptiveCrown({
     '--dial-spin': `${reducedMotion ? 0 : spin}deg`,
     '--dial-flat-scale': Math.max(0.065, cosine),
     '--dial-thickness': `${geometry.thickness}px`,
-    '--dial-alpha': clamp(geometry.alpha + (adaptive ? (phase === 'rest' ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
+    '--dial-alpha': clamp(geometry.alpha + (adaptive ? (isIdle ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
     '--dial-hit-right': `${(fullInset - fullHit / 2) * towardFull - dockShift}px`,
     '--dial-hit-width': `${hitWidth}px`,
     '--dial-hit-height': `${blend(height * geometry.reach / 100, fullHit, towardFull)}px`,
@@ -352,6 +368,7 @@ export function AdaptiveCrown({
       default:
         return
     }
+    wakeEdge()
     event.preventDefault()
   }
 
@@ -361,16 +378,17 @@ export function AdaptiveCrown({
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY === 0 || gesture.current || position === 1) return
       event.preventDefault()
+      wakeEdge()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
       onScrollBy(event.deltaY * scale * settings.sensitivity)
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [onScrollBy, position, settings.sensitivity])
+  }, [onScrollBy, position, settings.sensitivity, wakeEdge])
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
-      data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling}
+      data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-edge-faded={edgeFaded}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
       <p className="sr-only" id={help}>Drag left through the labeled view to browse neighboring dials. Drag vertically at the edge or in the labeled view to scroll. Hold in the labeled view for quick browsing. Drag any Browse dial right to bring it into focus. Use Left and Right to move between positions, or Up and Down and Enter to choose a Browse dial.</p>
       <span className="sr-only" role="status">{positionName[position]} position{position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}</span>
@@ -403,6 +421,9 @@ export function AdaptiveCrown({
         aria-controls={showBank ? explorer : undefined} ref={input}
         onPointerDown={start} onPointerMove={move} onPointerUp={event => finish(event)}
         onLostPointerCapture={event => finish(event, true)} onPointerCancel={event => finish(event, true)}
+        onPointerEnter={event => { if (event.pointerType === 'mouse') setHovering(true) }}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') setHovering(false) }}
+        onFocus={wakeEdge}
         onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }}>
         <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
       </button>
