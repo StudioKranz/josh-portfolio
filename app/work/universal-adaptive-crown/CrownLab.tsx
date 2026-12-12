@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useId, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Layers2,
   Layers3, List, Maximize, Minimize, RotateCcw, Save, SlidersHorizontal, X,
@@ -61,10 +61,22 @@ function readSettings(): CrownSettings {
   }
 }
 
-function Tuning({ settings, change }: { settings: CrownSettings; change: (value: CrownSettings) => void }) {
+function Tuning({ settings, change, hidden, dismiss }: {
+  settings: CrownSettings
+  change: (value: CrownSettings) => void
+  hidden: boolean
+  dismiss?: () => void
+}) {
   const [tab, setTab] = useState<typeof tabs[number]>('Geometry')
   const [message, setMessage] = useState('')
   const fieldPrefix = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const drawerOpen = Boolean(dismiss) && !hidden
+
+  useEffect(() => {
+    if (drawerOpen) heading.current?.focus({ preventScroll: true })
+  }, [drawerOpen])
+
   const update = <K extends keyof CrownSettings>(key: K, value: CrownSettings[K]) => {
     change({ ...settings, [key]: value })
     setMessage('')
@@ -103,11 +115,13 @@ function Tuning({ settings, change }: { settings: CrownSettings; change: (value:
     </label>
   }
 
-  return <aside className="tuning panel" id="live-tuning" aria-labelledby="tuning-title">
+  return <aside className="tuning panel" id="live-tuning" aria-labelledby="tuning-title" hidden={hidden}
+    onKeyDown={event => { if (event.key === 'Escape') dismiss?.() }}>
     <div className="tuning-heading">
       <span className="tuning-icon"><SlidersHorizontal size={17} /></span>
-      <div><h2 id="tuning-title">Live tuning</h2><p>Changes apply to the dial immediately.</p></div>
+      <div><h2 id="tuning-title" ref={heading} tabIndex={drawerOpen ? -1 : undefined}>Live tuning</h2><p>Changes apply to the dial immediately.</p></div>
       <button className="reset icon-button" title="Reset tuning" aria-label="Reset tuning" onClick={() => { change(defaultSettings); setMessage('Defaults restored.') }}><RotateCcw size={16} /></button>
+      {dismiss && <button className="icon-button" aria-label="Close live tuning" onClick={dismiss}><X size={17} /></button>}
     </div>
     <div className="tuning-tabs" role="tablist" aria-label="Tuning categories">
       {tabs.map((name, index) => <button role="tab" key={name} id={`tab-${name}`} aria-controls={`settings-${name}`} aria-selected={tab === name}
@@ -146,7 +160,7 @@ function Tuning({ settings, change }: { settings: CrownSettings; change: (value:
       <button className="button button-quiet" onClick={download}><Download size={15} /> Export</button>
     </div>
     {message && <p className="tuning-status" role="status">{message}</p>}
-    <a className="mobile-tuning" href="#crown-simulator">Back to simulator</a>
+    {!dismiss && <a className="mobile-tuning" href="#crown-simulator">Back to simulator</a>}
   </aside>
 }
 
@@ -158,16 +172,26 @@ export default function CrownLab() {
   const [progress, setProgress] = useState(0)
   const [scrollOffset, setScrollOffset] = useState(0)
   const [fullScreen, setFullScreen] = useState(false)
+  const [tuningOpen, setTuningOpen] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<string, HTMLElement>())
   const remainder = useRef(0)
   const navigation = useRef<HTMLDialogElement>(null)
   const navButton = useRef<HTMLButtonElement>(null)
+  const tuningButton = useRef<HTMLButtonElement>(null)
+  const tuningPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
+  const tuningTap = useRef<{ button: HTMLButtonElement; time: number; timer: number; fired: boolean } | null>(null)
   const [nativeScroll, setNativeScroll] = useState(false)
 
+  useEffect(() => () => clearTimeout(tuningTap.current?.timer), [])
+
   useEffect(() => {
-    const sync = () => setFullScreen(new URLSearchParams(window.location.search).get('test') === 'fullscreen')
+    const sync = () => {
+      const full = new URLSearchParams(window.location.search).get('test') === 'fullscreen'
+      setFullScreen(full)
+      if (!full) setTuningOpen(false)
+    }
     sync()
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
@@ -179,6 +203,36 @@ export default function CrownLab() {
     else url.searchParams.delete('test')
     window.history.replaceState(null, '', url)
     setFullScreen(next)
+    if (!next) setTuningOpen(false)
+  }
+
+  function closeTuning() {
+    setTuningOpen(false)
+    tuningButton.current?.focus({ preventScroll: true })
+  }
+
+  function startTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!fullScreen || !event.isPrimary || !(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button')
+    if (!button) return
+    clearTimeout(tuningTap.current?.timer)
+    tuningTap.current = null
+    if (event.pointerType === 'touch') tuningPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  function finishTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
+    const press = tuningPress.current
+    if (!press || press.pointer !== event.pointerId) return
+    tuningPress.current = null
+    // A captured Crown drag can suppress the next native touch click.
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9 ||
+        !press.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
+    const tap = { button: press.button, time: event.timeStamp, timer: 0, fired: false }
+    tuningTap.current = tap
+    tap.timer = window.setTimeout(() => {
+      tap.fired = true
+      tap.button.click()
+    }, 60)
   }
 
   useEffect(() => {
@@ -247,7 +301,24 @@ export default function CrownLab() {
     }
   }
 
-  return <div className="crown-lab" data-fullscreen={fullScreen}>
+  return <div className="crown-lab" data-fullscreen={fullScreen}
+    onPointerDown={startTuningPress} onPointerUp={finishTuningPress}
+    onPointerMove={event => {
+      const press = tuningPress.current
+      if (press?.pointer === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9) tuningPress.current = null
+    }}
+    onPointerCancel={event => { if (tuningPress.current?.pointer === event.pointerId) tuningPress.current = null }}
+    onClickCapture={event => {
+      const tap = tuningTap.current
+      if (!tap || event.detail === 0 || !(event.target instanceof Element) ||
+          !tap.button.contains(event.target) || event.timeStamp - tap.time > 650) return
+      clearTimeout(tap.timer)
+      tuningTap.current = null
+      if (tap.fired) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }}>
     <a href="#crown-lab-main" className="skip">Skip to experiment</a>
     <header className="topbar"><div className="frame topbar-inner">
       <div className="brand"><Link href="/" aria-label="Studio Kranz portfolio"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> STUDIO KRANZ</Link><span className="brand-divider" /><span className="brand-lab">Interaction Lab</span></div>
@@ -263,13 +334,25 @@ export default function CrownLab() {
       <div className="workbench">
         <div className="experiment-column">
           <section className="experiment panel" id="crown-simulator" aria-labelledby="experiment-title"
-            onKeyDown={event => { if (fullScreen && event.key === 'Escape' && !event.defaultPrevented) toggleFullScreen(false) }}>
+            onKeyDown={event => {
+              if (!fullScreen || event.key !== 'Escape' || event.defaultPrevented) return
+              if (tuningOpen) closeTuning()
+              else toggleFullScreen(false)
+            }}>
             <header className="experiment-heading">
               <div><Focus size={17} /><h2 id="experiment-title">Crown simulator</h2></div>
-              <button className="button screen-test" aria-pressed={fullScreen} onClick={() => toggleFullScreen(!fullScreen)}>
+              <button className="button screen-test" aria-pressed={fullScreen}
+                aria-label={fullScreen ? 'Exit full-screen test' : undefined} onClick={() => toggleFullScreen(!fullScreen)}>
                 {fullScreen ? <Minimize size={14} /> : <Maximize size={14} />}
-                {fullScreen ? 'Exit full-screen test' : 'Full-screen test'}
+                {fullScreen ? 'Exit' : 'Full-screen test'}
               </button>
+              {fullScreen && <button className="button screen-test tuning-toggle" ref={tuningButton}
+                aria-label="Live tuning" aria-controls="live-tuning" aria-expanded={tuningOpen}
+                onClick={() => tuningOpen ? closeTuning() : setTuningOpen(true)}>
+                <SlidersHorizontal size={14} />
+                <span className="tuning-toggle-label">Live tuning</span>
+                <span className="tuning-toggle-short">Tuning</span>
+              </button>}
             </header>
             <div className="stage-surface">
               <div className="stage" ref={stage}>
@@ -317,7 +400,8 @@ export default function CrownLab() {
             </div>
           </section>
         </div>
-        <Tuning settings={settings} change={setSettings} />
+        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen}
+          dismiss={fullScreen ? closeTuning : undefined} />
       </div>
       <footer className="page-footer"><span>Studio Kranz Interaction Lab</span><span><Circle size={8} /> Standalone prototype · 07 Dec 2026 proposal</span></footer>
     </main>
