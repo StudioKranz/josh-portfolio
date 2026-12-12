@@ -181,8 +181,10 @@ export default function CrownLab() {
   const navButton = useRef<HTMLButtonElement>(null)
   const tuningButton = useRef<HTMLButtonElement>(null)
   const tuningPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
-  const tuningTap = useRef<{ button: HTMLButtonElement; time: number } | null>(null)
+  const tuningTap = useRef<{ button: HTMLButtonElement; time: number; timer: number; fired: boolean } | null>(null)
   const [nativeScroll, setNativeScroll] = useState(false)
+
+  useEffect(() => () => clearTimeout(tuningTap.current?.timer), [])
 
   useEffect(() => {
     const sync = () => {
@@ -210,9 +212,12 @@ export default function CrownLab() {
   }
 
   function startTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!fullScreen || event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element)) return
+    if (!fullScreen || !event.isPrimary || !(event.target instanceof Element)) return
     const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button')
-    if (button) tuningPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
+    if (!button) return
+    clearTimeout(tuningTap.current?.timer)
+    tuningTap.current = null
+    if (event.pointerType === 'touch') tuningPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
   }
 
   function finishTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
@@ -222,8 +227,12 @@ export default function CrownLab() {
     // A captured Crown drag can suppress the next native touch click.
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 9 ||
         !press.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return
-    press.button.click()
-    tuningTap.current = { button: press.button, time: event.timeStamp }
+    const tap = { button: press.button, time: event.timeStamp, timer: 0, fired: false }
+    tuningTap.current = tap
+    tap.timer = window.setTimeout(() => {
+      tap.fired = true
+      tap.button.click()
+    }, 60)
   }
 
   useEffect(() => {
@@ -303,10 +312,12 @@ export default function CrownLab() {
       const tap = tuningTap.current
       if (!tap || event.detail === 0 || !(event.target instanceof Element) ||
           !tap.button.contains(event.target) || event.timeStamp - tap.time > 650) return
-      const click = event.nativeEvent as PointerEvent
-      if (click.pointerType && click.pointerType !== 'touch') return
-      event.preventDefault()
-      event.stopPropagation()
+      clearTimeout(tap.timer)
+      tuningTap.current = null
+      if (tap.fired) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
     }}>
     <a href="#crown-lab-main" className="skip">Skip to experiment</a>
     <header className="topbar"><div className="frame topbar-inner">
