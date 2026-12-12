@@ -6,7 +6,14 @@ import './crown.css'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const blend = (from: number, to: number, fraction: number) => from + (to - from) * fraction
-const rimLayers = Array.from({ length: 10 }, (_, index) => index / 9 - 0.5)
+const fluteCount = 56
+const rimFlutes = Array.from({ length: fluteCount }, (_, index) => {
+  const angle = index / fluteCount * 360
+  return {
+    angle,
+    light: 0.21 + (Math.sin((angle - 35) * Math.PI / 180) + 1) * 0.17,
+  }
+})
 
 type Geometry = { size: number; edge: number; alpha: number; angle: number; thickness: number; reach: number }
 type Gesture = {
@@ -75,16 +82,18 @@ export function AdaptiveCrown({
   const theta = blend(geometry.angle, 0, reveal)
   const visibleHalf = geometry.size / 2 * Math.cos(theta * Math.PI / 180)
   const inset = blend(geometry.edge - visibleHalf, geometry.size / 2 + 14, reveal)
+  const scrollProgress = clamp(progress, 0, 1)
   const dialStyle = {
     '--dial-size': `${geometry.size}px`,
     '--dial-inset': `${inset}px`,
     '--dial-rotation': `${theta}deg`,
+    '--dial-spin': `${reducedMotion ? 0 : scrollProgress * 1080}deg`,
     '--dial-flat-scale': Math.max(0.065, Math.cos(theta * Math.PI / 180)),
     '--dial-thickness': `${geometry.thickness}px`,
     '--dial-alpha': clamp(geometry.alpha + (adaptive ? (phase === 'rest' ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
     '--dial-hit-width': `${Math.min(width, Math.max(56, inset + visibleHalf + geometry.thickness / 2 + 8))}px`,
     '--dial-reach': `${geometry.reach}%`,
-    '--progress-angle': `${clamp(progress, 0, 1) * 288}deg`,
+    '--progress-angle': `${scrollProgress * 288}deg`,
   } as CSSProperties
 
   function writeReveal(next: number) {
@@ -281,12 +290,17 @@ export function AdaptiveCrown({
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling}
       data-phase={phase} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Drag left to reveal the dial. Drag vertically to scroll. Hold to browse checkpoints, then confirm your choice. With a keyboard, use the arrow keys, Space to browse, Enter to confirm, and Escape to close.</p>
+      <p className="sr-only" id={help}>Drag left to reveal the dial. Drag vertically to turn it and scroll. Hold to browse checkpoints, then confirm your choice. With a keyboard, use the arrow keys, Space to browse, Enter to confirm, and Escape to close.</p>
       <div className="dial-scene" aria-hidden="true">
         <div className="dial-object">
-          {rimLayers.map(layer => <div key={layer} className="dial-rim" style={{ '--layer': layer } as CSSProperties} />)}
-          <div className="dial-face dial-back" />
-          <div className="dial-face dial-front">
+          <div className="dial-rotor">
+            {rimFlutes.map(({ angle, light }) => (
+              <div key={angle} className="dial-flute" style={{ '--flute-angle': `${angle}deg`, '--flute-light': light } as CSSProperties} />
+            ))}
+            <div className="dial-face dial-back" />
+            <div className="dial-face dial-front" />
+          </div>
+          <div className="dial-face dial-display">
             <div className="dial-ticks" />
             {items.map(item => <div className="dial-mark-position" key={item.id}
               style={{ '--mark-angle': `${36 + clamp(item.progress, 0, 1) * 288}deg` } as CSSProperties}>

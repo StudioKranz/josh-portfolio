@@ -1,4 +1,4 @@
-.crown-lab .adaptive-crown{position:absolute;inset:0;pointer-events:none;z-index:4;--face:95 75 154;--rim:177 155 248;--shine:226 214 255;--shadow:36 21 69;--gloss:.56;--frost:0px}
+.crown-lab .adaptive-crown{position:absolute;inset:0;pointer-events:none;z-index:4;--face:119 138 172;--rim:180 209 237;--shine:241 249 255;--shadow:21 24 49;--gloss:.65;--frost:0px}
 .crown-lab .adaptive-crown[data-material=silver]{--face:184 191 211;--rim:226 232 249;--shine:255 255 255;--shadow:67 72 88;--gloss:.82}
 .crown-lab .adaptive-crown[data-material=titanium]{--face:122 132 157;--rim:178 202 235;--shine:238 246 255;--shadow:46 61 86;--gloss:.46}
 .crown-lab .adaptive-crown[data-material=graphite]{--face:42 41 54;--rim:112 109 136;--shine:194 185 224;--shadow:16 15 29;--gloss:.34}
@@ -6,30 +6,90 @@
 .crown-lab .dial-scene{width:var(--dial-size);height:var(--dial-size);position:absolute;top:50%;right:var(--dial-inset);transform:translate(50%,-50%);perspective:1050px;pointer-events:none}
 .crown-lab .dial-object{height:100%;width:100%;position:relative;transform-style:preserve-3d;transform:rotateY(var(--dial-rotation));isolation:auto}
 .crown-lab .adaptive-crown[data-settling=true] :is(.dial-scene,.dial-object,.dial-hit){transition:transform .25s cubic-bezier(.2,.85,.28,1),right .25s cubic-bezier(.2,.85,.28,1),width .25s cubic-bezier(.2,.85,.28,1)}
-.crown-lab .dial-rim,.crown-lab .dial-face{position:absolute;inset:0;border-radius:50%}
-.crown-lab .dial-rim{transform:translateZ(calc(var(--layer) * var(--dial-thickness)));border:1px solid rgb(var(--rim) / calc(var(--dial-alpha) * .48));box-shadow:inset 0 0 3px rgb(var(--shine) / .18)}
-.crown-lab .dial-face{backface-visibility:hidden}
-.crown-lab .dial-back{transform:rotateY(180deg) translateZ(calc(var(--dial-thickness) / 2));border:1px solid rgb(var(--rim) / .48);background:rgb(var(--shadow) / .32)}
-.crown-lab .dial-front{transform:translateZ(calc(var(--dial-thickness) / 2));border:1.5px solid rgb(var(--rim) / calc(.32 + var(--dial-alpha) * .58));background:radial-gradient(ellipse at 26% 8%,rgb(var(--shine) / calc(var(--dial-alpha) * var(--gloss))), transparent 42%),radial-gradient(ellipse at 70% 88%, rgb(var(--rim) / calc(var(--dial-alpha) * .64)), transparent 52%),linear-gradient(150deg,rgb(var(--face) / calc(var(--dial-alpha) * .74)),rgb(var(--shadow) / calc(var(--dial-alpha) * .93)));box-shadow:inset 0 0 0 3px rgb(var(--shine) / .15),inset 0 0 13px rgb(var(--rim) / .3),0 0 23px rgb(var(--rim) / .25);backdrop-filter:blur(var(--frost))}
-.crown-lab .dial-ticks{position:absolute;inset:7%;border-radius:50%;border:1px solid rgb(var(--rim) / .23);background:conic-gradient(from 36deg,rgb(var(--shine) / .82) var(--progress-angle),rgb(var(--shine) / .27) var(--progress-angle));mask-image:radial-gradient(circle,transparent 62%,black 63% 67%,transparent 68%)}
-.crown-lab .dial-ticks::after{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 0deg,transparent 0deg 1deg,rgb(var(--shadow) / .86) 1.1deg 5deg);border-radius:50%}
-.crown-lab .dial-mark-position{position:absolute;inset:12%;transform:rotate(var(--mark-angle))}
+.crown-lab .dial-rotor {
+  position: absolute;
+  inset: 0;
+  transform: rotateZ(var(--dial-spin));
+  transform-style: preserve-3d;
+}
+
+.crown-lab .dial-flute {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--dial-size) * .057);
+  height: var(--dial-thickness);
+  transform: translate(-50%, -50%) rotateZ(var(--flute-angle))
+    translateY(calc(var(--dial-size) * -.499)) rotateX(90deg);
+  backface-visibility: hidden;
+  border-radius: 20% / 29%;
+  background:
+    linear-gradient(0deg, rgb(var(--shadow) / .82), transparent 24% 73%, rgb(var(--shine) / calc(var(--dial-alpha) * .9))),
+    linear-gradient(90deg, rgb(var(--shadow) / .91), rgb(var(--rim) / calc(var(--dial-alpha) * .8)) 17%, rgb(var(--shine) / var(--flute-light)) 48%, rgb(var(--face) / .59) 76%, rgb(var(--shadow) / .98));
+}
+
+.crown-lab .dial-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+}
+
+.crown-lab .dial-back {
+  transform: rotateY(180deg) translateZ(calc(var(--dial-thickness) / 2));
+  border: 1px solid rgb(var(--rim) / .45);
+  background: rgb(var(--shadow) / .38);
+}
+
+.crown-lab .dial-front {
+  transform: translateZ(calc(var(--dial-thickness) / 2));
+  border: 1px solid rgb(var(--shine) / calc(.24 + var(--dial-alpha) * .55));
+  background:
+    radial-gradient(ellipse at 67% 79%, rgb(var(--rim) / calc(var(--dial-alpha) * .36)), transparent 54%),
+    radial-gradient(ellipse at 25% 11%, rgb(var(--shine) / calc(var(--dial-alpha) * var(--gloss))), transparent 53%),
+    linear-gradient(150deg, rgb(var(--face) / calc(var(--dial-alpha) * .46)), rgb(var(--shadow) / calc(var(--dial-alpha) * .91)));
+  box-shadow: inset 0 0 0 3px rgb(var(--shine) / .14), inset 0 0 13px rgb(var(--rim) / .23), 0 0 20px rgb(var(--rim) / .25);
+  backdrop-filter: blur(var(--frost));
+}
+
+.crown-lab .dial-front::before {
+  content: "";
+  position: absolute;
+  inset: 3.7%;
+  border-radius: 50%;
+  background: conic-gradient(from 17deg, rgb(var(--shine) / .77), rgb(var(--rim) / .19) 18%, rgb(var(--shadow) / .76) 37%, rgb(var(--rim) / .69) 61%, rgb(var(--shine) / .14) 84%, rgb(var(--shine) / .77));
+  mask-image: radial-gradient(closest-side, transparent 93%, black 94% 99%, transparent);
+}
+
+.crown-lab .dial-display {
+  transform: translateZ(calc(var(--dial-thickness) / 2 + 1px));
+}
+
+.crown-lab .dial-ticks {
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  background: conic-gradient(from 36deg, rgb(var(--shine) / .87) var(--progress-angle), rgb(var(--shine) / .21) var(--progress-angle));
+  mask-image: radial-gradient(closest-side, transparent 98%, black 98.5% 99.5%, transparent);
+}
+
+.crown-lab .dial-mark-position{position:absolute;inset:16%;transform:rotate(var(--mark-angle))}
 .crown-lab .dial-mark{position:absolute;top:0;left:50%;margin-left:-2px;width:5px;height:5px;border-radius:50%;background:rgb(var(--shine) / .72)}
 .crown-lab .dial-mark[data-kind=Section]{width:7px;height:7px;border-radius:2px}
 .crown-lab .dial-mark[data-kind=Topic]{transform:rotate(45deg);border-radius:1px}
 .crown-lab .dial-mark[data-kind=Note]{height:2px}
 .crown-lab .dial-mark[data-current=true]{background:#fff;box-shadow:0 0 9px 2px rgb(var(--shine) / .84)}
-.crown-lab .dial-center{position:absolute;inset:26%;border-radius:50%;border:1px solid rgb(var(--shine) / .24);background:rgb(var(--shadow) / .42);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7%;gap:5px;color:white}
+.crown-lab .dial-center{position:absolute;inset:18%;border-radius:50%;border:1px solid rgb(var(--shine) / .24);background:radial-gradient(ellipse at 43% 17%,rgb(var(--face) / .15),rgb(var(--shadow) / .46));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7%;gap:5px;color:white}
 .crown-lab .dial-center span,.crown-lab .dial-center small{font:9px var(--mono);text-transform:uppercase;letter-spacing:.13em;color:#f0eaff}
 .crown-lab .dial-center strong{font-size:clamp(10px,2vw,19px);line-height:1.05;letter-spacing:-.03em}
 .crown-lab .dial-hit{pointer-events:auto;position:absolute;right:0;top:50%;transform:translateY(-50%);height:var(--dial-reach);width:var(--dial-hit-width);touch-action:none;cursor:grab;border:0;background:transparent;padding:0;outline-offset:-5px;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;user-select:none}
 .crown-lab .dial-hit:active{cursor:grabbing}
-.crown-lab .dial-handle{position:absolute;right:6px;top:50%;translate:0 -50%;display:grid;place-items:center;color:#f2e9ff;width:22px;height:34px;border-radius:8px;background:#231e38;border:1px solid #8f77c8;box-shadow:0 0 15px #8f6ee480;opacity:.86}
-.crown-lab .adaptive-crown[data-phase=clutch] .dial-handle{background:#3c2866}
+.crown-lab .dial-handle{position:absolute;right:calc(var(--dial-inset) + var(--dial-thickness) / 2 + 11px);top:50%;translate:0 -50%;display:grid;place-items:center;color:#f2e9ff;width:15px;height:24px;opacity:.84;filter:drop-shadow(0 1px 2px #211837)}
+.crown-lab .adaptive-crown:not([data-reveal="0"]) .dial-handle{display:none}
 .crown-lab .adaptive-crown[data-motion=reduced] .dial-scene{perspective:none}
 .crown-lab .adaptive-crown[data-motion=reduced] .dial-object{transform:scaleX(var(--dial-flat-scale))}
-.crown-lab .adaptive-crown[data-motion=reduced] :is(.dial-rim,.dial-back){display:none}
-.crown-lab .adaptive-crown[data-motion=reduced] .dial-front{transform:none}
+.crown-lab .adaptive-crown[data-motion=reduced] :is(.dial-flute,.dial-back){display:none}
+.crown-lab .adaptive-crown[data-motion=reduced] :is(.dial-front,.dial-display){transform:none}
 .crown-lab .dial-explorer{position:absolute;bottom:12px;left:12px;z-index:2;width:min(245px,calc(100% - 24px));background:#1a1527;border:1px solid #695591;border-radius:12px;padding:10px;box-shadow:0 12px 28px #0009;pointer-events:auto;color:#f3edff}
 .crown-lab .explorer-header,.crown-lab .explorer-options{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .crown-lab .explorer-header{border-bottom:1px solid #3b3051;padding-bottom:6px;margin-bottom:8px;color:#c5b5ed;font:10px var(--mono);letter-spacing:.08em}
