@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import {
   ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Layers2,
-  Layers3, List, RotateCcw, Save, SlidersHorizontal, X,
+  Layers3, List, Maximize, Minimize, RotateCcw, Save, SlidersHorizontal, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
 import { checkpoints, projects } from './content'
@@ -153,9 +153,11 @@ function Tuning({ settings, change }: { settings: CrownSettings; change: (value:
 export default function CrownLab() {
   const [settings, setSettings] = useState(defaultSettings)
   const [reduced, setReduced] = useState(false)
-  const [stageSize, setStageSize] = useState({ width: 780, height: 333 })
+  const [stageSize, setStageSize] = useState({ width: 780, height: 333, dockOffset: 0 })
   const [active, setActive] = useState('overview')
   const [progress, setProgress] = useState(0)
+  const [scrollOffset, setScrollOffset] = useState(0)
+  const [fullScreen, setFullScreen] = useState(false)
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<string, HTMLElement>())
@@ -165,21 +167,42 @@ export default function CrownLab() {
   const [nativeScroll, setNativeScroll] = useState(false)
 
   useEffect(() => {
+    const sync = () => setFullScreen(new URLSearchParams(window.location.search).get('test') === 'fullscreen')
+    sync()
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+
+  function toggleFullScreen(next: boolean) {
+    const url = new URL(window.location.href)
+    if (next) url.searchParams.set('test', 'fullscreen')
+    else url.searchParams.delete('test')
+    window.history.replaceState(null, '', url)
+    setFullScreen(next)
+  }
+
+  useEffect(() => {
     setSettings(readSettings())
     const media = matchMedia('(prefers-reduced-motion: reduce)')
     const sync = () => setReduced(media.matches)
     sync()
     if (media.addEventListener) media.addEventListener('change', sync)
     else media.addListener(sync)
-    const resize = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
-      setStageSize({ width, height })
-    })
-    if (stage.current) resize.observe(stage.current)
+    const stageElement = stage.current
+    const measure = () => {
+      if (!stageElement) return
+      const { width, height, right } = stageElement.getBoundingClientRect()
+      setStageSize({ width, height, dockOffset: Math.max(0, document.documentElement.clientWidth - right) })
+    }
+    const resize = new ResizeObserver(measure)
+    if (stageElement) resize.observe(stageElement)
+    measure()
+    window.addEventListener('resize', measure)
     return () => {
       if (media.removeEventListener) media.removeEventListener('change', sync)
       else media.removeListener(sync)
       resize.disconnect()
+      window.removeEventListener('resize', measure)
     }
   }, [])
 
@@ -188,6 +211,7 @@ export default function CrownLab() {
     if (!pane) return
     const max = pane.scrollHeight - pane.clientHeight
     setProgress(max <= 0 ? 0 : Math.min(1, pane.scrollTop / max))
+    setScrollOffset(pane.scrollTop)
     let latest = checkpoints[0].id
     for (const item of checkpoints) {
       const section = sections.current.get(item.id)
@@ -223,7 +247,7 @@ export default function CrownLab() {
     }
   }
 
-  return <div className="crown-lab">
+  return <div className="crown-lab" data-fullscreen={fullScreen}>
     <a href="#crown-lab-main" className="skip">Skip to experiment</a>
     <header className="topbar"><div className="frame topbar-inner">
       <div className="brand"><Link href="/" aria-label="Studio Kranz portfolio"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> STUDIO KRANZ</Link><span className="brand-divider" /><span className="brand-lab">Interaction Lab</span></div>
@@ -238,38 +262,48 @@ export default function CrownLab() {
       </div>
       <div className="workbench">
         <div className="experiment-column">
-          <section className="experiment panel" id="crown-simulator" aria-labelledby="experiment-title">
-            <header className="experiment-heading"><div><Focus size={17} /><h2 id="experiment-title">Crown simulator</h2></div><span className="live"><i /> LIVE</span></header>
-            <div className="stage" ref={stage}>
-              <div className="stage-grid" aria-hidden="true" />
-              <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
-              <div className="stage-label"><span>PORTFOLIO VIEW</span><span>{reduced ? 'REDUCED MOTION' : 'TOUCH / POINTER'}</span></div>
-              <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}>
-                <section className="portfolio-section overview" ref={sectionRef('overview')}>
-                  <span className="portfolio-kicker">STUDIO KRANZ / WORK</span>
-                  <h3>Selected<br />work<span>.</span></h3>
-                  <p>Experiments in art direction, digital experience and industrial design.</p>
-                  <button className="text-button" onClick={() => select('monolith')}><ArrowDown size={15} /> Explore projects</button>
-                </section>
-                {projects.map((project, index) => <section className="portfolio-section project-section" key={project.id} ref={sectionRef(project.id)}>
-                  <img src={project.image} alt="" />
-                  <div><span className="portfolio-kicker">PROJECT 0{index + 1}</span><h3>{project.title}<span>.</span></h3><p>{project.summary}</p></div>
-                </section>)}
-                <section className="portfolio-section" ref={sectionRef('process')}>
-                  <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
-                </section>
-                <section className="portfolio-section" ref={sectionRef('notes')}>
-                  <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll from the edge, then pull left to read the tick marks. Pull left again to browse neighboring dials.</p>
-                </section>
+          <section className="experiment panel" id="crown-simulator" aria-labelledby="experiment-title"
+            onKeyDown={event => { if (fullScreen && event.key === 'Escape' && !event.defaultPrevented) toggleFullScreen(false) }}>
+            <header className="experiment-heading">
+              <div><Focus size={17} /><h2 id="experiment-title">Crown simulator</h2></div>
+              <button className="button screen-test" aria-pressed={fullScreen} onClick={() => toggleFullScreen(!fullScreen)}>
+                {fullScreen ? <Minimize size={14} /> : <Maximize size={14} />}
+                {fullScreen ? 'Exit full-screen test' : 'Full-screen test'}
+              </button>
+            </header>
+            <div className="stage-surface">
+              <div className="stage" ref={stage}>
+                <div className="stage-grid" aria-hidden="true" />
+                <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
+                <div className="stage-label"><span>PORTFOLIO VIEW</span><span>{reduced ? 'REDUCED MOTION' : 'TOUCH / POINTER'}</span></div>
+                <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}>
+                  <section className="portfolio-section overview" ref={sectionRef('overview')}>
+                    <span className="portfolio-kicker">STUDIO KRANZ / WORK</span>
+                    <h3>Selected<br />work<span>.</span></h3>
+                    <p>Experiments in art direction, digital experience and industrial design.</p>
+                    <button className="text-button" onClick={() => select('monolith')}><ArrowDown size={15} /> Explore projects</button>
+                  </section>
+                  {projects.map((project, index) => <section className="portfolio-section project-section" key={project.id} ref={sectionRef(project.id)}>
+                    <img src={project.image} alt="" />
+                    <div><span className="portfolio-kicker">PROJECT 0{index + 1}</span><h3>{project.title}<span>.</span></h3><p>{project.summary}</p></div>
+                  </section>)}
+                  <section className="portfolio-section" ref={sectionRef('process')}>
+                    <span className="portfolio-kicker">TOPIC / PROCESS</span><h3>Studio<br />process<span>.</span></h3><p>Start with material, motion, and the feel of a single interaction. Refine the system by working through its smallest details.</p>
+                  </section>
+                  <section className="portfolio-section" ref={sectionRef('notes')}>
+                    <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Scroll from the edge, then pull left to read the tick marks. Pull left again to browse neighboring dials.</p>
+                  </section>
+                </div>
+                <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
-              <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height} progress={progress}
+              <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
+                dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
                 reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} />
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
               <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>
-              <span><ArrowDownUp size={15} /> <b>Drag vertically</b> to scroll</span>
+              <span><ArrowDownUp size={15} /> <b>Screen edge</b> to scroll</span>
               <span><Layers2 size={15} /> <b>Pull farther</b> to browse</span>
             </footer>
           </section>

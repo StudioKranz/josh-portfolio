@@ -35,7 +35,7 @@
 .crown-lab .workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(292px,321px);gap:22px;align-items:start}
 .crown-lab .experiment-column{min-width:0}
 .crown-lab .panel{border:1px solid var(--stroke);border-radius:13px;background:var(--panel)}
-.crown-lab .experiment{overflow:hidden}
+.crown-lab .stage-surface{position:relative}
 .crown-lab .experiment-heading,.crown-lab .experiment-heading>div,.crown-lab .live{display:flex;align-items:center}
 .crown-lab .experiment-heading{height:53px;justify-content:space-between;padding:0 16px}
 .crown-lab .experiment-heading>div{gap:9px}
@@ -134,7 +134,60 @@
 @media(max-width:700px){.crown-lab .frame{width:calc(100% - 30px)}.crown-lab .topbar{height:56px}.crown-lab .brand-lab,.crown-lab .brand-divider{display:none}.crown-lab .brand{font-size:11px;gap:7px}.crown-lab .nav-button{min-height:33px;font-size:11px;padding:0 8px;gap:5px}.crown-lab .introduction{padding:23px 0 18px}.crown-lab .introduction h1{font-size:clamp(30px,8.2vw,48px)}.crown-lab .introduction p{font-size:13px}.crown-lab .mobile-tuning{display:inline-flex;align-items:center;gap:6px;margin-top:9px;font-size:11px;text-decoration:none;color:#d6bfff}.crown-lab .workbench{grid-template-columns:1fr;gap:17px}.crown-lab .experiment-heading{height:43px;padding:0 10px}.crown-lab .stage{height:clamp(300px,50svh,415px)}.crown-lab .gesture-guide{padding:8px;min-height:43px;font-size:10px;text-align:center;justify-content:space-around}.crown-lab .portfolio-section{padding-inline:18px;padding-right:44px}.crown-lab .portfolio-section p{max-width:185px;font-size:12px}.crown-lab .orbits{width:268px;height:268px}.crown-lab .project-caption{padding:6px}.crown-lab .project-caption strong{font-size:11px}.crown-lab .project-caption span{font-size:9px;line-height:1.25}.crown-lab .samples{margin-top:16px}.crown-lab .tuning-fields{min-height:0}.crown-lab .tuning{padding:13px}.crown-lab .stage-meter{right:50px}}
 @media(max-width:370px){.crown-lab .gesture-guide svg{display:none}.crown-lab .portfolio-section{padding-right:27px}.crown-lab .page-footer>span:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){.crown-lab *,.crown-lab *::before,.crown-lab *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition:none!important}}
-.crown-lab{min-height:100svh}
+.crown-lab{min-height:100svh;overflow-x:clip}
 .crown-lab .brand>a{display:flex;align-items:center;gap:8px;text-decoration:none}
 .crown-lab dialog{position:fixed;inset:0;margin:auto;max-height:calc(100% - 24px);height:fit-content}
 .crown-lab .sr-only{margin:0;padding:0;border:0}
+
+.crown-lab .screen-test {
+  min-height: 32px;
+  color: #e4d4ff;
+}
+
+.crown-lab[data-fullscreen=true] :is(.topbar, .introduction, .samples, .tuning, .page-footer, .gesture-guide, .skip) {
+  display: none;
+}
+
+.crown-lab[data-fullscreen=true] .experiment {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  border: 0;
+  border-radius: 0;
+}
+
+.crown-lab[data-fullscreen=true] .stage-surface,
+.crown-lab[data-fullscreen=true] .stage {
+  height: 100%;
+}
+
+.crown-lab[data-fullscreen=true] .stage {
+  border: 0;
+}
+
+.crown-lab[data-fullscreen=true] .experiment-heading {
+  position: absolute;
+  z-index: 6;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  height: auto;
+  padding: 0;
+}
+
+.crown-lab[data-fullscreen=true] .experiment-heading > div {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.crown-lab[data-fullscreen=true] .stage-label {
+  top: max(62px, calc(env(safe-area-inset-top) + 52px));
+  right: 62px;
+}
+
+.crown-lab[data-fullscreen=true] .portfolio-scroll {
+  top: max(88px, calc(env(safe-area-inset-top) + 78px));
+  bottom: max(26px, env(safe-area-inset-bottom));
+}
