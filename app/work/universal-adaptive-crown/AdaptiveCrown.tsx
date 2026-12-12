@@ -16,9 +16,11 @@ const rimFlutes = Array.from({ length: fluteCount }, (_, index) => {
 })
 
 type Position = 0 | 0.5 | 1
-const positionFor = (value: number): Position => value < 0.25 ? 0 : value < 0.75 ? 0.5 : 1
+const positionFor = (value: number): Position => value < 0.18 ? 0 : value < 0.82 ? 0.5 : 1
 const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
+const middleResistance = 24
+const edgeDropZone = 28
 const gridInset = 12
 const gridTop = 54
 const gridGap = 9
@@ -32,7 +34,8 @@ type Gesture = {
   startY: number
   startPosition: Position
   startCandidate: number
-  axis: 'pending' | 'reveal' | 'scroll' | 'browse'
+  axis: 'pending' | 'reveal' | 'scroll' | 'browse' | 'ignored'
+  sourceIndex?: number
   time: number
 }
 
@@ -59,6 +62,7 @@ export function AdaptiveCrown({
   const [reveal, setReveal] = useState(0)
   const [position, setPosition] = useState<Position>(0)
   const [candidate, setCandidate] = useState<number | null>(null)
+  const [liftedIndex, setLiftedIndex] = useState<number | null>(null)
   const [phase, setPhase] = useState<'rest' | 'engaged' | 'scrolling' | 'revealing'>('rest')
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
@@ -69,6 +73,7 @@ export function AdaptiveCrown({
   const heldReturn = useRef<Position | null>(null)
   const bankPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
   const bankActivation = useRef<{ button: HTMLButtonElement; time: number } | null>(null)
+  const draggedButton = useRef<HTMLButtonElement | null>(null)
   const help = useId()
   const explorer = useId()
 
@@ -100,8 +105,10 @@ export function AdaptiveCrown({
   const cellWidth = (width - gridInset * 2 - gridGap * (columns - 1)) / columns
   const cellHeight = (height - gridTop - gridInset - gridGap * (rows - 1)) / rows
   const fullSize = Math.max(24, Math.min(geometry.size, cellWidth - 20, cellHeight - tileLabelHeight - 12))
-  const fullInset = width - (gridInset + (selectedIndex % columns) * (cellWidth + gridGap) + cellWidth / 2)
-  const fullTop = gridTop + Math.floor(selectedIndex / columns) * (cellHeight + gridGap) + (cellHeight - tileLabelHeight) / 2
+  const wheelIndex = liftedIndex ?? selectedIndex
+  const displayItem = items[liftedIndex ?? candidate ?? selectedIndex]
+  const fullInset = width - (gridInset + (wheelIndex % columns) * (cellWidth + gridGap) + cellWidth / 2)
+  const fullTop = gridTop + Math.floor(wheelIndex / columns) * (cellHeight + gridGap) + (cellHeight - tileLabelHeight) / 2
   const centerTop = blend(height / 2, fullTop, towardFull)
   const diameter = blend(geometry.size, fullSize, towardFull)
   const visibleHalf = diameter / 2 * cosine
@@ -158,7 +165,10 @@ export function AdaptiveCrown({
     setPosition(next)
     writeReveal(next)
     if (next !== 1) setCandidate(null)
-    timers.current.settle = window.setTimeout(() => setSettling(false), next === 0 ? 345 : 260)
+    timers.current.settle = window.setTimeout(() => {
+      setSettling(false)
+      setLiftedIndex(null)
+    }, reducedMotion ? 0 : next === 0 ? 345 : 260)
   }
 
   function clearHoldReturn() {
@@ -192,6 +202,7 @@ export function AdaptiveCrown({
 
   function startBankPress(event: ReactPointerEvent<HTMLDivElement>) {
     clearHoldReturn()
+    draggedButton.current = null
     if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element)) return
     const button = event.target.closest('button')
     if (button) bankPress.current = { button, pointer: event.pointerId, x: event.clientX, y: event.clientY }
@@ -208,18 +219,19 @@ export function AdaptiveCrown({
     bankActivation.current = { button: press.button, time: event.timeStamp }
   }
 
-  function start(event: ReactPointerEvent<HTMLButtonElement>) {
+  function start(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex?: number) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return
     event.currentTarget.setPointerCapture(event.pointerId)
     clearTimeout(timers.current.release)
     clearTimeout(timers.current.settle)
     setSettling(false)
+    setLiftedIndex(null)
     setFrozen(geometry)
     setPhase('engaged')
     const drag: Gesture = {
       pointer: event.pointerId, y: event.clientY, startX: event.clientX,
       startY: event.clientY, startPosition: position, startCandidate: candidate ?? selectedIndex,
-      axis: 'pending', time: event.timeStamp,
+      sourceIndex, axis: 'pending', time: event.timeStamp,
     }
     gesture.current = drag
     if (position === 0.5) {
@@ -245,7 +257,14 @@ export function AdaptiveCrown({
       if (Math.hypot(x, y) < settings.threshold) return
       if (x < y * settings.axisBias && y < x * settings.axisBias && Math.max(x, y) < settings.threshold * 2.5) return
       clearTimeout(timers.current.hold)
-      drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : 'scroll'
+      if (drag.sourceIndex !== undefined) {
+        bankPress.current = null
+        draggedButton.current = event.currentTarget
+        drag.axis = x >= y && totalX > 0 ? 'reveal' : 'ignored'
+        if (drag.axis === 'reveal') setLiftedIndex(drag.sourceIndex)
+      } else {
+        drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : 'scroll'
+      }
       if (drag.axis === 'reveal') setPhase('revealing')
       if (drag.axis === 'scroll') setPhase('scrolling')
     }
@@ -253,14 +272,16 @@ export function AdaptiveCrown({
     if (drag.axis === 'reveal') {
       const pull = -totalX
       // Stretch the first part of the pull before the edge lets the Crown go.
-      const resistance = drag.startPosition === 0 && !reducedMotion ? clamp(pull, 0, edgeResistance) * 0.76 : 0
+      let resistance = 0
+      if (!reducedMotion && drag.startPosition === 0) resistance = clamp(pull, 0, edgeResistance) * 0.76
+      if (!reducedMotion && drag.startPosition === 0.5) resistance = clamp(pull, -middleResistance, middleResistance) * 0.42
       writeReveal(drag.startPosition + (pull - resistance) / Math.max(100, geometry.size * 0.7))
     } else if (drag.axis === 'scroll') {
       const dy = event.clientY - drag.y
       const elapsed = Math.max(8, event.timeStamp - drag.time)
       const speed = Math.max(0, Math.abs(dy) / elapsed - 0.16)
       onScrollBy(-dy * settings.sensitivity * (1 + Math.min(speed, 3.5) * settings.acceleration))
-    } else {
+    } else if (drag.axis === 'browse') {
       previewCandidate(drag.startCandidate + Math.round(-totalY / 42))
     }
     drag.y = event.clientY
@@ -276,7 +297,16 @@ export function AdaptiveCrown({
     setPhase('rest')
     if (drag.axis === 'reveal') {
       if (!cancel) clearHoldReturn()
-      land(cancel ? drag.startPosition : positionFor(fraction.current))
+      const atEdge = drag.startPosition === 1 && event.clientX > drag.startX &&
+        event.clientX >= document.documentElement.clientWidth - edgeDropZone
+      const next = cancel ? drag.startPosition : atEdge ? 0 : positionFor(fraction.current)
+      const item = drag.sourceIndex === undefined ? undefined : items[drag.sourceIndex]
+      if (next !== 1 && item && item.id !== selectedId) {
+        onSelect(item.id)
+        setLiftedIndex(null)
+        input.current?.focus({ preventScroll: true })
+      }
+      land(next)
     } else if (drag.axis === 'pending' && !cancel && drag.startPosition !== 1) {
       clearHoldReturn()
       land(positionFor(drag.startPosition + 0.5))
@@ -342,7 +372,7 @@ export function AdaptiveCrown({
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Drag left through the labeled view to browse neighboring dials. Drag vertically at the edge or in the labeled view to scroll. Hold in the labeled view for quick browsing. Use Left and Right to move between positions. In Browse, choose a dial or use Up and Down and Enter.</p>
+      <p className="sr-only" id={help}>Drag left through the labeled view to browse neighboring dials. Drag vertically at the edge or in the labeled view to scroll. Hold in the labeled view for quick browsing. Drag any Browse dial right to bring it into focus. Use Left and Right to move between positions, or Up and Down and Enter to choose a Browse dial.</p>
       <span className="sr-only" role="status">{positionName[position]} position{position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}</span>
       <div className="dial-dock" aria-hidden="true" />
       <div className="dial-bank-backdrop" aria-hidden="true" />
@@ -359,11 +389,11 @@ export function AdaptiveCrown({
             <div className="dial-ticks" />
             {items.map(item => <div className="dial-mark-position" key={item.id}
               style={{ '--mark-angle': `${36 + clamp(item.progress, 0, 1) * 288}deg` } as CSSProperties}>
-              <i className="dial-mark" data-kind={item.kind} data-current={item.id === (items[candidate ?? selectedIndex]?.id)} />
+              <i className="dial-mark" data-kind={item.kind} data-current={item.id === displayItem?.id} />
             </div>)}
             <div className="dial-center">
-              <span>{items[candidate ?? selectedIndex]?.kind ?? 'Crown'}</span>
-              <strong>{items[candidate ?? selectedIndex]?.label ?? 'Crown'}</strong>
+              <span>{displayItem?.kind ?? 'Crown'}</span>
+              <strong>{displayItem?.label ?? 'Crown'}</strong>
               <small>{String(Math.round(progress * 100)).padStart(2, '0')}%</small>
             </div>
           </div>
@@ -376,11 +406,16 @@ export function AdaptiveCrown({
         onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }}>
         <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
       </button>
-      {towardFull > 0.18 && (
+      {(position === 1 || towardFull > 0.18) && (
         <div className="dial-bank" id={explorer} aria-label="Neighboring Crown dials" role="group" aria-hidden={!showBank}
           onPointerDown={startBankPress} onPointerUp={finishBankPress}
           onPointerCancel={event => { if (bankPress.current?.pointer === event.pointerId) bankPress.current = null }}
           onClickCapture={event => {
+            if (event.detail > 0 && event.target instanceof Node && draggedButton.current?.contains(event.target)) {
+              event.preventDefault()
+              event.stopPropagation()
+              return
+            }
             const activated = bankActivation.current
             if (!activated || event.detail === 0 || !(event.target instanceof Element) ||
                 !activated.button.contains(event.target) || event.timeStamp - activated.time > 650) return
@@ -391,12 +426,14 @@ export function AdaptiveCrown({
           }}
           onFocus={clearHoldReturn}
           onKeyDown={event => { if (event.key === 'Escape') backToLabels() }}>
-          <header><span>Browse dials</span><button type="button" disabled={!showBank} aria-label="Back to labeled crown" onClick={backToLabels}><ChevronRight size={17} /></button></header>
+          <header><span>Drag a dial right</span><button type="button" disabled={!showBank} aria-label="Back to labeled crown" onClick={backToLabels}><ChevronRight size={17} /></button></header>
           <div className="dial-bank-items">
             {items.map((item, index) => (
-              <button key={item.id} type="button" disabled={!showBank} aria-current={index === selectedIndex ? 'location' : undefined}
-                data-preview={index === candidate} onClick={() => choose(item)}>
-                {index !== selectedIndex && <span className="neighbor-dial" data-kind={item.kind} aria-hidden="true" />}
+              <button key={item.id} type="button" disabled={!showBank && index !== liftedIndex} aria-current={index === selectedIndex ? 'location' : undefined}
+                data-preview={index === candidate || index === liftedIndex} onClick={() => choose(item)}
+                onPointerDown={event => start(event, index)} onPointerMove={move} onPointerUp={event => finish(event)}
+                onLostPointerCapture={event => finish(event, true)} onPointerCancel={event => finish(event, true)}>
+                {index !== wheelIndex && <span className="neighbor-dial" data-kind={item.kind} aria-hidden="true" />}
                 <span className="dial-tile-label">{item.label}</span>
               </button>
             ))}

@@ -186,6 +186,8 @@
 
 .crown-lab .dial-bank-items button {
   position: relative;
+  touch-action: none;
+  cursor: grab;
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -197,6 +199,10 @@
   line-height: 1.1;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+.crown-lab .dial-bank-items button:active {
+  cursor: grabbing;
 }
 
 .crown-lab .dial-bank-items button:is(:hover, [data-preview=true]),
