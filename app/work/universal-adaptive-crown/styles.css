@@ -144,7 +144,7 @@
   color: #e4d4ff;
 }
 
-.crown-lab[data-fullscreen=true] :is(.topbar, .introduction, .samples, .tuning, .page-footer, .gesture-guide, .skip) {
+.crown-lab[data-fullscreen=true] :is(.topbar, .introduction, .samples, .page-footer, .gesture-guide, .skip) {
   display: none;
 }
 
@@ -172,6 +172,7 @@
   left: max(12px, env(safe-area-inset-left));
   height: auto;
   padding: 0;
+  gap: 7px;
 }
 
 .crown-lab[data-fullscreen=true] .experiment-heading > div {
@@ -190,4 +191,45 @@
 .crown-lab[data-fullscreen=true] .portfolio-scroll {
   top: max(88px, calc(env(safe-area-inset-top) + 78px));
   bottom: max(26px, env(safe-area-inset-bottom));
+}
+
+.crown-lab[data-fullscreen=true] .experiment-heading .button {
+  min-height: 40px;
+}
+
+.crown-lab .tuning-toggle[aria-expanded=true] {
+  background: #36264e;
+  border-color: #8267a8;
+}
+
+.crown-lab .tuning-toggle-short {
+  display: none;
+}
+
+@media (max-width: 370px) {
+  .crown-lab .tuning-toggle-label { display: none; }
+  .crown-lab .tuning-toggle-short { display: inline; }
+}
+
+.crown-lab[data-fullscreen=true] .tuning {
+  --tuning-drawer-left: max(10px, env(safe-area-inset-left));
+  position: fixed;
+  z-index: 21;
+  left: var(--tuning-drawer-left);
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(325px, calc(100% - var(--tuning-drawer-left) - 64px));
+  max-height: min(66dvh, calc(100dvh - 62px - env(safe-area-inset-bottom)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-color: #5a496d;
+  background: #1b1625;
+  box-shadow: 0 16px 48px #070510b5;
+}
+
+.crown-lab[data-fullscreen=true] .tuning-icon {
+  display: none;
+}
+
+.crown-lab[data-fullscreen=true] .tuning-fields {
+  min-height: 0;
 }
