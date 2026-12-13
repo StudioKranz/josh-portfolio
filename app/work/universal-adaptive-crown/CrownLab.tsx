@@ -8,8 +8,9 @@ import {
   Layers3, List, Maximize, Minimize, RotateCcw, Save, SlidersHorizontal, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
-import { checkpoints, projects } from './content'
-import { defaultSettings } from './crownConfig'
+import { checkpoints, historyGroups, historyTabs, projects } from './content'
+import type { HistoryTab } from './content'
+import { defaultSettings, maxDialZoom } from './crownConfig'
 import type { CrownSettings, Material } from './crownConfig'
 import './styles.css'
 
@@ -23,6 +24,11 @@ const geometry: Slider[] = [
   { key: 'angle', label: 'Resting rotation', min: 48, max: 89, unit: '°' },
 ]
 const transparency: Slider = { key: 'transparency', label: 'Transparency', min: 0, max: 85, unit: '%' }
+const closeup: Slider[] = [
+  { key: 'middleScale', label: 'Middle wheel size', min: 1.6, max: 4.2, step: 0.1, unit: '×' },
+  { key: 'visibleFace', label: 'Visible face width', min: 14, max: 40, unit: '%' },
+  { key: 'dialZoom', label: 'Detail zoom', min: 1, max: maxDialZoom, step: 0.05, unit: '×' },
+]
 const motion: Slider[] = [
   { key: 'sensitivity', label: 'Scroll sensitivity', min: 0.25, max: 3, step: 0.05, unit: '×' },
   { key: 'acceleration', label: 'Scroll acceleration', min: 0, max: 1.5, step: 0.05, unit: '×' },
@@ -42,13 +48,13 @@ const materials: Record<Material, string> = {
   frosted: 'Frosted Glass',
 }
 const savedKey = 'studio-kranz-crown-settings-v1'
-const tabs = ['Geometry', 'Motion', 'Clutch'] as const
+const tabs = ['Geometry', 'Dial', 'Motion', 'Clutch'] as const
 
 function readSettings(): CrownSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(savedKey) ?? '{}')
     const settings = { ...defaultSettings }
-    for (const { key, min, max } of [...geometry, transparency, ...motion, ...clutch]) {
+    for (const { key, min, max } of [...geometry, transparency, ...closeup, ...motion, ...clutch]) {
       if (typeof saved[key] === 'number' && Number.isFinite(saved[key])) {
         settings[key] = Math.max(min, Math.min(max, saved[key]))
       }
@@ -57,6 +63,7 @@ function readSettings(): CrownSettings {
     if (saved.clutch === 'momentary' || saved.clutch === 'sustained') settings.clutch = saved.clutch
     if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
     if (typeof saved.compactIdle === 'boolean') settings.compactIdle = saved.compactIdle
+    if (typeof saved.contextPrecision === 'boolean') settings.contextPrecision = saved.contextPrecision
     return settings
   } catch {
     return defaultSettings
@@ -139,6 +146,7 @@ function Tuning({ settings, change, hidden, dismiss }: {
       {name === 'Geometry' && <>
         {geometry.map(slider)}
         <label className="switch-label"><span>Compact Crown when idle</span><input type="checkbox" checked={settings.compactIdle} onChange={event => update('compactIdle', event.target.checked)} /></label>
+        <p className="tuning-note">Push right to dock in compact form. Turn idle compaction off to compare manual docking.</p>
         <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
         <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
           {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -146,8 +154,13 @@ function Tuning({ settings, change, hidden, dismiss }: {
         {slider(transparency)}
         <label className="switch-label"><span>Adaptive appearance</span><input type="checkbox" checked={settings.adaptive} onChange={event => update('adaptive', event.target.checked)} /></label>
       </>}
+      {name === 'Dial' && <>
+        {closeup.map(slider)}
+        <p className="tuning-note">Pinch the middle wheel to reveal the finer marks between sections.</p>
+      </>}
       {name === 'Motion' && <>
         {motion.map(slider)}
+        <label className="switch-label"><span>Contextual precision</span><input type="checkbox" checked={settings.contextPrecision} onChange={event => update('contextPrecision', event.target.checked)} /></label>
         <p className="tuning-note">Drag slowly for precise scrolling. Moving faster increases the distance traveled through the portfolio.</p>
       </>}
       {name === 'Clutch' && <>
@@ -176,6 +189,10 @@ export default function CrownLab() {
   const [scrollOffset, setScrollOffset] = useState(0)
   const [fullScreen, setFullScreen] = useState(false)
   const [tuningOpen, setTuningOpen] = useState(false)
+  const [historyTab, setHistoryTab] = useState<HistoryTab | null>(null)
+  const historyActive = useRef<HistoryTab | null>(null)
+  const historyGroup = historyTab ? historyGroups[historyTab] : null
+  const dialItems = historyGroup?.checkpoints ?? checkpoints
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<string, HTMLElement>())
@@ -192,14 +209,34 @@ export default function CrownLab() {
 
   useEffect(() => {
     const sync = () => {
-      const full = new URLSearchParams(window.location.search).get('test') === 'fullscreen'
+      const params = new URLSearchParams(window.location.search)
+      const full = params.get('test') === 'fullscreen'
       setFullScreen(full)
       if (!full) setTuningOpen(false)
+      historyActive.current = params.get('history') === '1'
+        ? params.get('tab') === 'airpods-listening' ? 'airpods-listening' : 'iphone-product'
+        : null
+      setHistoryTab(historyActive.current)
     }
     sync()
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
   }, [])
+
+  useEffect(() => {
+    jumpTo(0)
+  }, [historyTab])
+
+  function selectHistoryTab(next: HistoryTab | null) {
+    const url = new URL(window.location.href)
+    if (next) url.searchParams.set('history', '1')
+    else url.searchParams.delete('history')
+    if (next === 'airpods-listening') url.searchParams.set('tab', next)
+    else url.searchParams.delete('tab')
+    window.history.replaceState(null, '', url)
+    historyActive.current = next
+    setHistoryTab(next)
+  }
 
   function toggleFullScreen(next: boolean) {
     const url = new URL(window.location.href)
@@ -217,7 +254,7 @@ export default function CrownLab() {
 
   function startTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
     if (!fullScreen || !event.isPrimary || !(event.target instanceof Element)) return
-    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button')
+    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button, .history-toggle, .dial-zoom button')
     if (!button) return
     clearTimeout(tuningTap.current?.timer)
     tuningTap.current = null
@@ -271,8 +308,9 @@ export default function CrownLab() {
     const max = pane.scrollHeight - pane.clientHeight
     setProgress(max <= 0 ? 0 : Math.max(0, Math.min(1, pane.scrollTop / max)))
     setScrollOffset(pane.scrollTop)
-    let latest = checkpoints[0].id
-    for (const item of checkpoints) {
+    const items = historyActive.current ? historyGroups[historyActive.current].checkpoints : checkpoints
+    let latest = items[0].id
+    for (const item of items) {
       const section = sections.current.get(item.id)
       if (section && section.offsetTop <= pane.scrollTop + 36) latest = item.id
     }
@@ -403,9 +441,15 @@ export default function CrownLab() {
               <div className="stage" ref={stage}>
                 <div className="stage-grid" aria-hidden="true" />
                 <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
-                <div className="stage-label"><span>PORTFOLIO VIEW</span><span>{reduced ? 'REDUCED MOTION' : 'TOUCH / POINTER'}</span></div>
-                <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
+                <div className="stage-label"><span>{historyGroup ? '' : 'PORTFOLIO VIEW'}</span><span>{reduced ? 'REDUCED MOTION' : historyGroup ? 'SAMPLE HISTORY' : 'TOUCH / POINTER'}</span></div>
+                <div className="portfolio-scroll" aria-label={historyGroup ? 'Scrollable sample history' : 'Scrollable portfolio content'} role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
                   onTouchStart={trackTouchScroll} onTouchEnd={stopTouchScrollTracking} onTouchCancel={stopTouchScrollTracking}>
+                  {historyGroup ? historyGroup.visits.map(visit => <section className="portfolio-section history-section" key={visit.id} ref={sectionRef(visit.id)}>
+                    <span className="portfolio-kicker">{visit.id === historyTab ? 'CURRENT SAMPLE TAB' : `${visit.daysAgo} DAYS AGO · ${historyGroup.topic.toUpperCase()}`}</span>
+                    <h3>{visit.label}<span>.</span></h3>
+                    <p>{visit.summary}</p>
+                    {visit.details.length > 0 && <p className="history-keywords">{visit.details.join(' · ')}</p>}
+                  </section>) : <>
                   <section className="portfolio-section overview" ref={sectionRef('overview')}>
                     <span className="portfolio-kicker">STUDIO KRANZ / WORK</span>
                     <h3>Selected<br />work<span>.</span></h3>
@@ -422,13 +466,24 @@ export default function CrownLab() {
                   <section className="portfolio-section" ref={sectionRef('notes')}>
                     <span className="portfolio-kicker">NOTE / DESIGN REVIEW</span><h3>Review<br />notes<span>.</span></h3><p>Slide the Crown along the edge to move through the page. Drag beside it or hold it for finer scrolling. Pull left to reveal ticks and browse dials.</p>
                   </section>
+                  </>}
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
+              <AdaptiveCrown key={historyTab ?? 'portfolio'} items={dialItems} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
-                reducedMotion={reduced} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress} />
+                reducedMotion={reduced} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
+                onZoom={dialZoom => setSettings(value => ({ ...value, dialZoom }))} />
+              {historyTab && <label className="history-tab">
+                <span className="sr-only">Current sample tab</span>
+                <select value={historyTab} onChange={event => selectHistoryTab(event.target.value as HistoryTab)}>
+                  {historyTabs.map(tab => <option key={tab} value={tab}>{historyGroups[tab].label}</option>)}
+                </select>
+              </label>}
+              <button type="button" className="button history-toggle" aria-pressed={Boolean(historyTab)} onClick={() => selectHistoryTab(historyTab ? null : 'iphone-product')}>
+                {historyTab ? 'Portfolio view' : 'History demo'}
+              </button>
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
               <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>
@@ -436,7 +491,7 @@ export default function CrownLab() {
               <span><Layers2 size={15} /> <b>Pull farther</b> to browse</span>
             </footer>
           </section>
-          <section className="samples" aria-labelledby="samples-title">
+          <section className="samples" aria-labelledby="samples-title" hidden={Boolean(historyTab)}>
             <div className="samples-heading"><h2 id="samples-title">Portfolio checkpoints</h2><span>SYNTHETIC CONTENT</span></div>
             <div className="project-grid">
               {projects.map((project, index) => <button key={project.id} className="crown-lab-project-card panel" onClick={() => { select(project.id); stage.current?.scrollIntoView({ block: 'nearest' }) }}>
@@ -456,7 +511,7 @@ export default function CrownLab() {
       <div className="navigation-inner">
         <div className="navigation-heading"><h2 id="navigation-title">Portfolio navigation</h2><button aria-label="Close navigation" className="icon-button" onClick={() => navigation.current?.close()}><X size={18} /></button></div>
         <nav aria-label="Conventional portfolio navigation">
-          {checkpoints.map(item => <button key={item.id} aria-current={item.id === active ? 'location' : undefined} onClick={() => { select(item.id); navigation.current?.close(); stage.current?.scrollIntoView({ block: 'nearest' }) }}>
+          {dialItems.map(item => <button key={item.id} aria-current={item.id === active ? 'location' : undefined} onClick={() => { select(item.id); navigation.current?.close(); stage.current?.scrollIntoView({ block: 'nearest' }) }}>
             <span>{item.label}</span><small>{item.kind}</small><ArrowUpRight size={15} />
           </button>)}
         </nav>
