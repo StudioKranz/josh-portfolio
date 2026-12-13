@@ -31,6 +31,9 @@ export type CrownSettings = {
   tolerance: number
   adaptive: boolean
   compactIdle: boolean
+  compactTap: boolean
+  compactPull: boolean
+  compactSwipe: boolean
   contextPrecision: boolean
   pinchHeight: boolean
   precisionHeight: number
@@ -57,6 +60,9 @@ export const defaultSettings: CrownSettings = {
   tolerance: 1100,
   adaptive: true,
   compactIdle: true,
+  compactTap: true,
+  compactPull: true,
+  compactSwipe: true,
   contextPrecision: true,
   pinchHeight: true,
   precisionHeight: 1,

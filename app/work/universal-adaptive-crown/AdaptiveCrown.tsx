@@ -607,7 +607,8 @@ export function AdaptiveCrown({
       const pull = -totalX
       if (scrubLane && drag.startPosition === 0) {
         const amount = clamp((x - settings.threshold) / (swipeCommit + 10 - settings.threshold), 0, 1)
-        setEdgeSwipe(drag.startedCompact ? (pull > 0 ? amount : 0) : (pull < 0 ? -amount : 0))
+        if (drag.startedCompact) setEdgeSwipe(pull > 0 && settings.compactPull ? amount : 0)
+        else setEdgeSwipe(pull < 0 && settings.compactSwipe ? -amount : 0)
       }
       const edgeStretch = drag.startPosition === 0 ? clamp(pull, 0, edgeResistance) * 0.76 : 0
       const compactStretch = drag.startedCompact && !scrubLane ? clamp((pull - edgeResistance) / 34, 0, 1) * 18 : 0
@@ -673,13 +674,15 @@ export function AdaptiveCrown({
       const growAtEdge = !cancel && next === 0 && drag.startPosition === 0 && drag.startedCompact && fraction.current >= edgeGrowthStart
       if (scrubLane && next === 0 && drag.startPosition === 0) {
         const pull = drag.startX - event.clientX
-        const nextSize = !cancel && pull >= swipeCommit ? 'full' : !cancel && pull <= -swipeCommit ? 'compact' : edgeSize
+        const opens = !cancel && settings.compactPull && pull >= swipeCommit
+        const tucks = !cancel && settings.compactSwipe && pull <= -swipeCommit
         animateSize(manualEdgeTransition)
-        setEdgeSize(nextSize)
+        if (opens) setEdgeSize('full')
+        if (tucks) setEdgeSize('compact')
         writeReveal(drag.startReveal)
       } else {
         land(next, cancel ? drag.startReveal : next)
-        if (scrubLane && next === 0 && !cancel) setEdgeSize('compact')
+        if (scrubLane && settings.compactSwipe && next === 0 && !cancel) setEdgeSize('compact')
         else if (growAtEdge) setEdgeSize('medium')
       }
     } else if (drag.edgeMotion) {
@@ -687,7 +690,7 @@ export function AdaptiveCrown({
       setEdgePrecision(null)
       if (settings.compactIdle) setEdgeSize('compact')
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
-      activate()
+      if (!scrubLane || drag.startPosition !== 0 || settings.compactTap) activate()
     }
     const returnTo = heldReturn.current
     if (returnTo !== null) {
@@ -790,9 +793,12 @@ export function AdaptiveCrown({
       data-crown-size={edgePrecision !== null ? (edgePrecision < 0.1 ? 'compact' : edgePrecision < 0.85 ? 'medium' : 'full') : position === 0 ? edgeSize : 'full'} data-edge-pull-ready={edgePullReady} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-height-scale={crownStretch.toFixed(2)} data-closeup={closeBlend > 0.12} data-detail-level={detailLevel} data-dial-zoom={settings.dialZoom.toFixed(2)}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Slide up or down to scroll. {scrubLane
-        ? 'Tap or pull slightly left to open the compact Crown. Swipe right to tuck it away. '
-        : 'Tap the edge Crown to tuck it away. '}Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
+      <p className="sr-only" id={help}>Slide up or down to scroll. {scrubLane ? <>
+        {settings.compactTap && 'Tap the edge Crown to change its size. '}
+        {settings.compactPull && 'Pull slightly left to open the compact Crown. '}
+        {settings.compactSwipe && 'Swipe right to tuck it away. '}
+        Press Enter on the edge Crown to change its size.{' '}
+      </> : 'Tap the edge Crown to tuck it away. '}Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : compact ? 'Compact Crown' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-track" aria-hidden="true" />
