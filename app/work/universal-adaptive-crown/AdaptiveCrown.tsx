@@ -20,12 +20,10 @@ type Position = 0 | 0.5 | 1
 const positionFor = (value: number): Position => value < 0.13 ? 0 : value < 0.87 ? 0.5 : 1
 const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
-const regularDetail = 0.34
-const detailBoundary = 0.42
 const middleResistance = 1.85
 
 function elasticReveal(raw: number) {
-  const stops = [0, regularDetail, 0.5, 1]
+  const stops = [0, 0.5, 1]
   const next = stops.findIndex(stop => raw <= stop)
   if (next === 0) return 0
   if (next < 0) return 1
@@ -101,6 +99,7 @@ export function AdaptiveCrown({
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
   const [sizing, setSizing] = useState(false)
+  const [expandedDetail, setExpandedDetail] = useState(false)
   const [edgeIdle, setEdgeIdle] = useState(false)
   const [edgeSize, setEdgeSize] = useState<'full' | 'compact' | 'manual-compact' | 'precision'>('full')
   const [edgeActivity, setEdgeActivity] = useState(0)
@@ -207,9 +206,7 @@ export function AdaptiveCrown({
   const compact = position === 0 && (edgeSize === 'manual-compact' || settings.compactIdle && edgeSize === 'compact')
   const compactFraction = compact ? 1 - clamp(towardMiddle * 1.6, 0, 1) : 0
   const precise = position === 0 && edgeSize === 'precision'
-  const towardRegular = clamp(reveal / regularDetail, 0, 1)
-  const towardLarge = clamp((reveal - regularDetail) / (0.5 - regularDetail), 0, 1)
-  const closeBlend = Math.min(towardRegular, 1 - towardFull)
+  const closeBlend = expandedDetail ? Math.min(towardMiddle, 1 - towardFull) : 0
   const theta = blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
   const cosine = Math.cos(theta * Math.PI / 180)
   const columns = width < 520 ? 2 : 3
@@ -226,26 +223,24 @@ export function AdaptiveCrown({
   const trackInset = Math.min(height / 2, edgeDiameter / 2 + 12)
   const trackTravel = Math.max(0, height - trackInset * 2)
   const edgeTop = trackInset + (dockProgress ?? scrollProgress) * trackTravel
-  const detailTop = height / 2 + (reducedMotion ? 0 : (scrollProgress - 0.5) * Math.min(52, height * 0.085))
+  const detailTop = height / 2 + (reducedMotion ? 0 : closeBlend * (scrollProgress - 0.5) * Math.min(52, height * 0.085))
   const centerTop = blend(blend(edgeTop, detailTop, towardMiddle), fullTop, towardFull)
   const baseDiameter = blend(edgeDiameter, fullSize, towardFull)
-  const regularDiameter = geometry.size * 1.18 * Math.sqrt(settings.dialZoom)
   const middleDiameter = geometry.size * settings.middleScale * settings.dialZoom
-  const diameter = blend(baseDiameter, blend(regularDiameter, middleDiameter, towardLarge), closeBlend)
+  const diameter = blend(baseDiameter, middleDiameter, closeBlend)
   const thickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
   const visibleHalf = diameter / 2 * cosine
   const edgeProtrusion = blend(geometry.edge, Math.min(geometry.edge, 14), compactFraction)
   const protrusion = blend(edgeProtrusion, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
   const baseInset = blend(protrusion - baseDiameter / 2 * cosine, fullInset, towardFull)
-  const faceWidth = blend(0.65, settings.visibleFace / 100, towardLarge)
-  const middleInset = diameter * cosine * (faceWidth - 0.5)
+  const middleInset = diameter * cosine * (settings.visibleFace / 100 - 0.5)
   const inset = blend(baseInset, middleInset, closeBlend)
   const detachment = reducedMotion ? towardMiddle : clamp((towardMiddle - 0.10) / 0.90, 0, 1)
   const dockShift = dockOffset * (1 - detachment)
   const showBank = position === 1 && reveal > 0.85
   const fullHit = Math.max(44, fullSize + 10)
   const edgeSpin = scrollOffset === undefined ? scrollProgress * 1080 : scrollOffset * 0.82
-  const spin = blend(edgeSpin % 360, -scrollProgress * markTravel, closeBlend)
+  const spin = expandedDetail ? blend(edgeSpin % 360, -scrollProgress * markTravel, closeBlend) : edgeSpin
   const edgeFaded = position === 0 && phase === 'rest' && edgeIdle && !hovering
   const isIdle = position === 0 ? edgeFaded : phase === 'rest'
   const dockFade = (1 - clamp(reveal / 0.23, 0, 1)) * (isIdle ? 0.42 : 0.92)
@@ -284,7 +279,7 @@ export function AdaptiveCrown({
     '--dial-dock-width': `${glassReach + stretch}px`,
     '--dial-dock-opacity': dockFade,
     '--dial-rotation': `${theta}deg`,
-    '--dial-spin': `${reducedMotion ? (position === 0.5 ? -Math.round(scrollProgress * markTravel / 12) * 12 : 0) : spin}deg`,
+    '--dial-spin': `${reducedMotion ? (expandedDetail ? -Math.round(scrollProgress * markTravel / 12) * 12 : 0) : spin}deg`,
     '--dial-rubber-y': `${rubberIsScrubbing ? rubberOffset : -rubberOffset}px`,
     '--dial-rubber-spin': `${rubberOffset * 2.2}deg`,
     '--dial-flat-scale': Math.max(0.065, cosine),
@@ -312,6 +307,7 @@ export function AdaptiveCrown({
     if (next !== 0) setDockProgress(null)
     if (position !== 0 || next !== 0) setEdgeSize('full')
     if (next !== 1) setCandidate(null)
+    if (next !== 0.5) setExpandedDetail(false)
     timers.current.settle = window.setTimeout(() => {
       setSettling(false)
       setLiftedIndex(null)
@@ -346,7 +342,7 @@ export function AdaptiveCrown({
       return
     }
     animateSize()
-    if (position === 0.5) writeReveal(reveal >= detailBoundary ? regularDetail : 0.5)
+    if (position === 0.5) setExpandedDetail(expanded => !expanded)
     else setEdgeSize(compact ? 'full' : 'manual-compact')
     wakeEdge()
   }
@@ -375,7 +371,7 @@ export function AdaptiveCrown({
   }
 
   function start(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex?: number) {
-    if (position === 0.5 && event.pointerType === 'touch' && event.currentTarget === input.current) {
+    if (position === 0.5 && expandedDetail && event.pointerType === 'touch' && event.currentTarget === input.current) {
       if (touchPoints.current.size >= 2) return
       touchPoints.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
       if (touchPoints.current.size === 2) {
@@ -527,8 +523,7 @@ export function AdaptiveCrown({
         onSelect(item.id)
         input.current?.focus({ preventScroll: true })
       }
-      const target = cancel ? drag.startReveal : next === 0.5 && fraction.current < detailBoundary ? regularDetail : next
-      land(next, target)
+      land(next, cancel ? drag.startReveal : next)
       const pushDistance = Math.max(9, Math.min(24, document.documentElement.clientWidth - drag.startX - 3))
       if (!cancel && next === 0 && drag.startPosition !== 1 && event.clientX - drag.startX >= pushDistance) {
         setEdgeSize('manual-compact')
@@ -552,15 +547,12 @@ export function AdaptiveCrown({
       case 'ArrowRight':
         clearHoldReturn()
         if (event.key === 'ArrowRight' && position === 0) setEdgeSize('manual-compact')
-        if (position === 0 && event.key === 'ArrowLeft') land(0.5, regularDetail)
-        else if (position === 0.5 && event.key === 'ArrowLeft' && reveal < detailBoundary) land(0.5)
-        else if (position === 0.5 && event.key === 'ArrowRight' && reveal >= detailBoundary) land(0.5, regularDetail)
-        else land(positionFor(position + (event.key === 'ArrowLeft' ? 0.5 : -0.5)))
+        land(positionFor(position + (event.key === 'ArrowLeft' ? 0.5 : -0.5)))
         break
       case '+':
       case '=':
       case '-':
-        if (position !== 0.5) return
+        if (position !== 0.5 || !expandedDetail) return
         onZoom(clamp(settings.dialZoom + (event.key === '-' ? -0.2 : 0.2), 1, maxDialZoom))
         break
       case 'ArrowUp':
@@ -601,7 +593,7 @@ export function AdaptiveCrown({
     const element = input.current
     if (!element) return
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey && position === 0.5) {
+      if (event.ctrlKey && position === 0.5 && expandedDetail) {
         event.preventDefault()
         onZoom(clamp(settings.dialZoom * Math.exp(-event.deltaY * 0.012), 1, maxDialZoom))
         return
@@ -614,10 +606,10 @@ export function AdaptiveCrown({
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [onZoom, position, precise, scrollCrown, settings.dialZoom, settings.sensitivity, wakeEdge])
+  }, [expandedDetail, onZoom, position, precise, scrollCrown, settings.dialZoom, settings.sensitivity, wakeEdge])
 
   function contextualGain(speed: number) {
-    const zoomGain = position === 0.5 ? 1 / Math.sqrt(settings.dialZoom) : 1
+    const zoomGain = position === 0.5 && expandedDetail ? 1 / Math.sqrt(settings.dialZoom) : 1
     if (!settings.contextPrecision || speed >= 0.55 || context === 'idle') return zoomGain
     const distance = Math.min(...items.map(item => Math.abs(getItemProgress(item.id) - scrollProgress)))
     const closeness = 1 - clamp(distance / 0.045, 0, 1)
@@ -625,16 +617,16 @@ export function AdaptiveCrown({
     return zoomGain * (1 - 0.44 * closeness * deliberateness)
   }
 
-  const detailLevel = settings.dialZoom >= 1.58 ? 2 : settings.dialZoom >= 1.16 || closeBlend > 0 && reveal >= detailBoundary ? 1 : 0
-  const marks = items.map(item => ({ ...item, progress: closeBlend > 0 ? getItemProgress(item.id) : item.progress }))
+  const detailLevel = settings.dialZoom >= 1.58 ? 2 : 1
+  const marks = expandedDetail ? items.map(item => ({ ...item, progress: getItemProgress(item.id) })) : []
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
-      data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-sizing={sizing && !reducedMotion} data-detail-size={reveal >= detailBoundary ? 'large' : 'regular'} data-edge-faded={edgeFaded}
+      data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-sizing={sizing && !reducedMotion} data-detail-size={expandedDetail ? 'large' : 'regular'} data-edge-faded={edgeFaded}
       data-crown-size={compact ? 'compact' : precise ? 'precision' : 'full'} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-closeup={closeBlend > 0.12} data-detail-level={detailLevel} data-dial-zoom={settings.dialZoom.toFixed(2)}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Slide up or down to scroll. Tap or press Enter to toggle size. Drag left or use the left arrow to move through regular detail, large detail and neighboring dials. Pinch or use plus and minus for finer marks.</p>
+      <p className="sr-only" id={help}>Slide up or down to scroll. Drag left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. In the expanded view, pinch or use plus and minus for finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : precise ? 'Precision scroll' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-track" aria-hidden="true" />
@@ -669,11 +661,18 @@ export function AdaptiveCrown({
                   })}
                 </div>
               })}
-              <div className="dial-center">
-                <span>{displayItem?.kind ?? 'Crown'}</span>
-                <strong>{displayItem?.label ?? 'Crown'}</strong>
-                <small>{String(Math.round(progress * 100)).padStart(2, '0')}%</small>
-              </div>
+            </div>
+          </div>
+          <div className="dial-face dial-readout">
+            <div className="dial-ticks" />
+            {items.map(item => <div className="dial-mark-position" key={item.id}
+              style={{ '--mark-angle': `${36 + clamp(item.progress, 0, 1) * markTravel}deg` } as CSSProperties}>
+              <i className="dial-mark" data-kind={item.kind} data-current={item.id === displayItem?.id} />
+            </div>)}
+            <div className="dial-center">
+              <span>{displayItem?.kind ?? 'Crown'}</span>
+              <strong>{displayItem?.label ?? 'Crown'}</strong>
+              <small>{String(Math.round(progress * 100)).padStart(2, '0')}%</small>
             </div>
           </div>
         </div>
@@ -686,7 +685,7 @@ export function AdaptiveCrown({
         onPointerLeave={event => { if (event.pointerType === 'mouse') setHovering(false) }}
         onFocus={wakeEdge}
         onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }} />
-      {position === 0.5 && <div className="dial-zoom" aria-label="Dial zoom" role="group">
+      {position === 0.5 && expandedDetail && <div className="dial-zoom" aria-label="Dial zoom" role="group">
         <button type="button" aria-label="Zoom out on dial" disabled={settings.dialZoom <= 1} onClick={() => onZoom(clamp(settings.dialZoom - 0.2, 1, maxDialZoom))}><Minus size={16} /></button>
         <output aria-label="Dial zoom level">{settings.dialZoom.toFixed(1)}×</output>
         <button type="button" aria-label="Zoom in on dial" disabled={settings.dialZoom >= maxDialZoom} onClick={() => onZoom(clamp(settings.dialZoom + 0.2, 1, maxDialZoom))}><Plus size={16} /></button>
