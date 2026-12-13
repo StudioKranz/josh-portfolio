@@ -53,6 +53,11 @@ const themeKey = 'studio-kranz-crown-theme'
 const historyTitle = 'Contextual Browsing History'
 type Theme = 'light' | 'dark'
 const tabs = ['Geometry', 'Dial', 'Motion', 'Clutch'] as const
+const compactGestures = [
+  ['compactTap', 'Tap to change Crown size'],
+  ['compactPull', 'Short pull left to expand'],
+  ['compactSwipe', 'Swipe right to compact'],
+] as const
 
 export function readSettings(): CrownSettings {
   try {
@@ -67,6 +72,9 @@ export function readSettings(): CrownSettings {
     if (saved.clutch === 'momentary' || saved.clutch === 'sustained') settings.clutch = saved.clutch
     if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
     if (typeof saved.compactIdle === 'boolean') settings.compactIdle = saved.compactIdle
+    for (const [key] of compactGestures) {
+      if (typeof saved[key] === 'boolean') settings[key] = saved[key]
+    }
     if (typeof saved.contextPrecision === 'boolean') settings.contextPrecision = saved.contextPrecision
     if (typeof saved.pinchHeight === 'boolean') settings.pinchHeight = saved.pinchHeight
     return settings
@@ -75,10 +83,11 @@ export function readSettings(): CrownSettings {
   }
 }
 
-export function Tuning({ settings, change, hidden, dismiss }: {
+export function Tuning({ settings, change, hidden, dismiss, showCompactGestures = false }: {
   settings: CrownSettings
   change: (value: CrownSettings) => void
   hidden: boolean
+  showCompactGestures?: boolean
   dismiss?: () => void
 }) {
   const [tab, setTab] = useState<typeof tabs[number]>('Geometry')
@@ -164,6 +173,12 @@ export function Tuning({ settings, change, hidden, dismiss }: {
         <p className="tuning-note">In the expanded view, pinch diagonally or use the zoom buttons to reveal finer marks.</p>
       </>}
       {name === 'Motion' && <>
+        {showCompactGestures && compactGestures.map(([key, label]) =>
+          <label className="switch-label" key={key}>
+            <span>{label}</span>
+            <input type="checkbox" checked={settings[key]} onChange={event => update(key, event.target.checked)} />
+          </label>
+        )}
         <label className="switch-label"><span>Pinch to stretch Crown</span><input type="checkbox" checked={settings.pinchHeight} onChange={event => update('pinchHeight', event.target.checked)} /></label>
         <p className="tuning-note">Spread two fingers vertically on the non-compact Crown for finer scrolling. Pinch inward to return to normal.</p>
         {motion.map(field => slider(field, field.key === 'precisionHeight' && !settings.pinchHeight))}

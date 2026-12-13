@@ -122,6 +122,6 @@ export default function Reader() {
       <button className="button" aria-label="Previous exchange" disabled={progress === 0} onClick={() => seek(marks[progress > marks[current-1].progress + .01 ? current-1 : current-2]?.progress ?? 0)}><ArrowUp size={17}/></button>
       <button className="button" aria-label="Next exchange" disabled={progress === 1} onClick={() => seek(marks[current]?.progress ?? 1)}><ArrowDown size={17}/></button>
     </footer>
-    <Tuning settings={settings} change={setSettings} hidden={!tuning} dismiss={() => { setTuning(false); toggle.current?.focus() }}/>
+    <Tuning settings={settings} change={setSettings} hidden={!tuning} showCompactGestures dismiss={() => { setTuning(false); toggle.current?.focus() }}/>
   </main>
 }
