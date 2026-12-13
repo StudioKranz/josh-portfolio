@@ -1,0 +1,51 @@
+// Local reading fixtures only. Each exchange is one landmark on the detail dial.
+export const threads = [
+  { id: 'sound', label: 'Field recordings', title: 'The sound of the lake at dawn', turns: [
+    ['Location', 'I want to record the lake before the first boats go out. Where should I start?', 'Try the wooden landing on the sheltered shore. You’ll hear the water under the boards and the birds on the far bank, with very little road noise.'],
+    ['Timing', 'Is there a reason to be there before sunrise?', 'The sound changes quickly with the light. Arrive half an hour early so the first take catches the stillness just before the birds start calling.'],
+    ['Texture', 'I like the creak of that old dock. Can we keep it?', 'Record it separately. Put a little weight on the loose board and let it settle. That gives us a close sound to place against the wide lake recording.'],
+    ['Distance', 'The birds sound closer than the water.', 'Move the stand down toward the shoreline. Listen for the small splashes against the stones. Leave a little room above the water for the breeze.'],
+    ['Space', 'What should we listen for on headphones?', 'Close your eyes and try to place the opposite bank. If everything sounds right beside you, back away from the water and let the reflections fill in the space.'],
+    ['Edit', 'How would you open the piece?', 'Start with the dock shifting beneath a foot. As the wood settles, bring in the lake and let the first bird call arrive on its own. Keep ten seconds of quiet at the end.'],
+  ]},
+  { id: 'type', label: 'Typography', title: 'A typeface for small screens', turns: [
+    ['Reading', 'The captions disappear on my phone.', 'Start with a larger x-height and a regular weight. Print the same caption at three sizes on the screen you actually read on.'],
+    ['Spacing', 'Should we tighten the headings too?', 'Only at display sizes. Give the small labels more space, especially where two round letters meet.'],
+    ['Numbers', 'The time shifts every second.', 'Use tabular numerals for the clock. Every digit then takes up the same width, even when a one becomes an eight.'],
+    ['Weight', 'The bold looks too heavy in dark mode.', 'Try the next weight down for bright letters on a dark surface. Check it again at low brightness in a dim room.'],
+    ['Scale', 'What happens with larger text?', 'Let captions wrap and move secondary actions below the title. Keep the whole line visible even at twice the regular size.'],
+    ['Proof', 'Give me a final reading test.', 'Read a long name, a timestamp and a paragraph in sunlight. Mark the first place you pause to decipher a character.'],
+  ]},
+  { id: 'light', label: 'Light studies', title: 'Afternoon light in the studio', turns: [
+    ['Window', 'Where should I put the chair?', 'Move it a step inside the window line. Let the frame cast one stripe across the floor just in front of the legs.'],
+    ['Shadow', 'The wall is brighter than the subject.', 'Hang a dark cloth just outside the frame to absorb the bounce. Watch the shadow beside the chair deepen.'],
+    ['Color', 'Can we keep that amber reflection?', 'Yes. Lock the white balance before the sun drops behind the brick building so the warmth stays visible.'],
+    ['Glass', 'I see myself in the vase.', 'Move the camera a few inches to one side. Look for a clean highlight along the curve of the glass.'],
+    ['Frame', 'Should I include the floor?', 'Leave enough to see the end of the shadow. That little patch of light tells us how low the sun is.'],
+    ['Series', 'What would make a good pair?', 'Repeat the frame after sunset. Keep the chair where it is and let the cool window replace the afternoon stripe.'],
+  ]},
+  { id: 'walk', label: 'City walks', title: 'A quiet route through the city', turns: [
+    ['Start', 'I have an hour between trains.', 'Start at the old station clock and take the covered arcade toward the river. The passage is quiet before the shops open.'],
+    ['Market', 'Where can I find breakfast?', 'Turn into the market courtyard. The bakery faces the fountain and has a bench along the sunny wall.'],
+    ['Bridge', 'Is there an easy way across?', 'Use the footbridge beside the library. Both ends have gentle ramps and there is a view of the lock halfway across.'],
+    ['Garden', 'I want a few minutes away from traffic.', 'Stay on the towpath until you reach the walled garden. The seats under the trees face away from the road.'],
+    ['Return', 'How long should I leave to get back?', 'Allow twenty minutes from the garden. Follow the tram line until you can see the station clock again.'],
+    ['Rain', 'What if it starts raining?', 'Skip the crossing and stay in the arcade. The bookshop at the far end has a reading room overlooking the river.'],
+  ]},
+  { id: 'album', label: 'Album sequence', title: 'Finding the first track', turns: [
+    ['Opener', 'The first song takes a minute to start.', 'Try beginning with the last four bars of the introduction. Keep the longer version nearby for a second listen tomorrow.'],
+    ['Pulse', 'The second song feels rushed.', 'Give the first chord a longer tail before the drums arrive. Try a full breath of space between tracks.'],
+    ['Contrast', 'Where should the acoustic take go?', 'Place it after the loudest track. The sound of the room will feel especially close after that wide arrangement.'],
+    ['Side B', 'I want a fresh start halfway through.', 'Open the second side with the piano piece. Its short repeated phrase recalls the beginning without repeating the whole melody.'],
+    ['Ending', 'Do we need the reprise?', 'Listen once without it. If the last song leaves the question open in a useful way, let that be the ending.'],
+    ['Listen', 'How do we check the order?', 'Take a walk with the whole sequence playing. Note where you reach for the skip button and listen again to the transition just before it.'],
+  ]},
+  { id: 'paper', label: 'Print archive', title: 'Sorting a box of old prints', turns: [
+    ['Sort', 'There are three decades of prints here.', 'Keep the envelopes together at first. Photograph each label and assign the group a short number before taking anything out.'],
+    ['Dates', 'Some of the dates are guesses.', 'Write a range in a separate note. Include the clue that led you there, such as the year a particular car appeared.'],
+    ['Scan', 'Should I clean up the faded colors?', 'Save an untouched scan first. Make color adjustments on a copy so you can come back to the original paper tone.'],
+    ['Names', 'How should I name the scans?', 'Use the envelope number followed by the position of the print inside it. Keep names and places in a searchable index.'],
+    ['Backs', 'There are notes in pencil on the back.', 'Scan those too. Give each back the same base name as its photograph with a short suffix so the pair stays together.'],
+    ['Share', 'How do I ask family for help?', 'Make a small contact sheet with a number under each image. Relatives can send corrections by number without needing to rename anything.'],
+  ]},
+]

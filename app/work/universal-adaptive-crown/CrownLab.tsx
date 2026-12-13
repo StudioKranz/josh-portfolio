@@ -54,7 +54,7 @@ const historyTitle = 'Contextual Browsing History'
 type Theme = 'light' | 'dark'
 const tabs = ['Geometry', 'Dial', 'Motion', 'Clutch'] as const
 
-function readSettings(): CrownSettings {
+export function readSettings(): CrownSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(savedKey) ?? '{}')
     const settings = { ...defaultSettings }
@@ -75,7 +75,7 @@ function readSettings(): CrownSettings {
   }
 }
 
-function Tuning({ settings, change, hidden, dismiss }: {
+export function Tuning({ settings, change, hidden, dismiss }: {
   settings: CrownSettings
   change: (value: CrownSettings) => void
   hidden: boolean
