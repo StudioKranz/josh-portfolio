@@ -250,6 +250,35 @@ export const PORTFOLIO_DATABASE: SandboxProject[] = [
     },
   },
   {
+    id: "contextual-browsing-history",
+    title: "Contextual Browsing History",
+    subtitle: "Revisit pages by their connection to the tab you’re in.",
+    type: "Interaction Design Prototype",
+    status: "Interactive demo with sample history · December 2026",
+    summary:
+      "Switch between sample tabs and use the Crown to find earlier visits about the same topic.",
+    thumbLabel: "Browsing",
+    maturity: "prototype",
+    maturityLabel: "Interactive Prototype",
+    href: "/work/universal-adaptive-crown?test=fullscreen&history=1",
+    ctaLabel: "Try Contextual Browsing History",
+    metadata: {
+      date: "December 2026",
+      hardware: "Web · touch and pointer",
+      tags: ["Interaction Design", "Browser Navigation", "Information Architecture"],
+    },
+    perspectives: ["builder", "inventor", "leader", "creative", "curious"],
+    evidence: [],
+    narrative: {
+      problem:
+        "A chronological browser history makes it hard to pick up a research thread after visiting unrelated pages.",
+      execution:
+        "The prototype groups sample visits by their relationship to the current tab. Switch between the iPhone and headphone examples, then turn the Crown to revisit pages on each topic.",
+      insight:
+        "From the iPhone product page, a camera review from two days earlier is the next step back in the same thread.",
+    },
+  },
+  {
     id: "roombridge",
     title: "RoomBridge",
     subtitle: "Familiar rooms become viewfinders and vehicles.",

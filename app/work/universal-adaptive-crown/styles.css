@@ -51,7 +51,9 @@
 .crown-lab .orbits b{position:absolute;width:5px;height:5px;background:#ba94ff;border-radius:50%;box-shadow:0 0 11px #b68cff;left:19%;top:18%}
 .crown-lab .orbits b:last-child{left:26%;top:77%;width:4px;height:4px}
 .crown-lab .stage-label,.crown-lab .stage-meter{position:absolute;left:15px;right:15px;z-index:2;font:9px var(--mono);color:#beb3d3;letter-spacing:.115em;pointer-events:none}
-.crown-lab .stage-label{top:13px;display:flex;justify-content:space-between}
+.crown-lab .stage-label{top:13px;display:flex;justify-content:space-between;text-transform:uppercase}
+.crown-lab .stage-label[data-history=true]{justify-content:flex-end;text-align:right}
+.crown-lab .stage-label[data-history=true] span{max-width:46%}
 .crown-lab .stage-meter{right:54px;bottom:12px;display:flex;align-items:center;justify-content:end;gap:7px}
 .crown-lab .stage-meter i{display:block;width:52px;background:#645577;height:2px;border-radius:3px}
 .crown-lab .stage-meter b{display:block;background:#c3a3ff;height:100%;border-radius:3px}
@@ -188,6 +190,10 @@
   right: 62px;
 }
 
+.crown-lab[data-fullscreen=true] .stage-label[data-history=true] {
+  right: max(15px, env(safe-area-inset-right));
+}
+
 .crown-lab[data-fullscreen=true] .portfolio-scroll {
   top: max(88px, calc(env(safe-area-inset-top) + 78px));
   bottom: max(26px, env(safe-area-inset-bottom));
@@ -256,7 +262,7 @@
   z-index: 7;
   left: max(12px, env(safe-area-inset-left));
   top: 9px;
-  max-width: min(180px, 52%);
+  max-width: min(180px, 47%);
 }
 
 .crown-lab[data-fullscreen=true] .history-tab {

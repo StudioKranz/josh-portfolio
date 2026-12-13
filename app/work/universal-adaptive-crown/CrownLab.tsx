@@ -50,6 +50,7 @@ const materials: Record<Material, string> = {
 }
 const savedKey = 'studio-kranz-crown-settings-v1'
 const themeKey = 'studio-kranz-crown-theme'
+const historyTitle = 'Contextual Browsing History'
 type Theme = 'light' | 'dark'
 const tabs = ['Geometry', 'Dial', 'Motion', 'Clutch'] as const
 
@@ -480,8 +481,8 @@ export default function CrownLab() {
               <div className="stage" ref={stage}>
                 <div className="stage-grid" aria-hidden="true" />
                 <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
-                <div className="stage-label"><span>{historyGroup ? '' : 'PORTFOLIO VIEW'}</span><span>{reduced ? 'REDUCED MOTION' : historyGroup ? 'SAMPLE HISTORY' : 'TOUCH / POINTER'}</span></div>
-                <div className="portfolio-scroll" aria-label={historyGroup ? 'Scrollable sample history' : 'Scrollable portfolio content'} role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
+                <div className="stage-label" data-history={Boolean(historyGroup)}>{!historyGroup && <span>Portfolio view</span>}<span>{historyGroup ? historyTitle : reduced ? 'Reduced motion' : 'Touch / pointer'}</span></div>
+                <div className="portfolio-scroll" aria-label={historyGroup ? historyTitle : 'Scrollable portfolio content'} role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
                   onTouchStart={trackTouchScroll} onTouchEnd={stopTouchScrollTracking} onTouchCancel={stopTouchScrollTracking}>
                   {historyGroup ? historyGroup.visits.map(visit => <section className="portfolio-section history-section" key={visit.id} ref={sectionRef(visit.id)}>
                     <span className="portfolio-kicker">{visit.id === historyTab ? 'CURRENT SAMPLE TAB' : `${visit.daysAgo} DAYS AGO · ${historyGroup.topic.toUpperCase()}`}</span>
@@ -522,7 +523,7 @@ export default function CrownLab() {
                 </select>
               </label>}
               <button type="button" className="button history-toggle" aria-pressed={Boolean(historyTab)} onClick={() => selectHistoryTab(historyTab ? null : 'iphone-product')}>
-                {historyTab ? 'Portfolio view' : 'History demo'}
+                {historyTab ? 'Portfolio view' : historyTitle}
               </button>
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
