@@ -269,11 +269,13 @@
   transform: rotate(45deg);
 }
 
-.crown-lab .adaptive-crown[data-position=edge][data-settling=false]:is([data-phase=rest], [data-phase=engaged]) :is(.dial-scene, .dial-dock) {
+.crown-lab .adaptive-crown[data-sizing=true][data-settling=false]:not([data-phase=revealing]) :is(.dial-scene, .dial-dock, .dial-hit, .dial-handle, .dial-object) {
   transition:
-    width .24s cubic-bezier(.24,.72,.28,1),
-    height .24s cubic-bezier(.24,.72,.28,1),
-    right .24s cubic-bezier(.24,.72,.28,1),
+    width .48s cubic-bezier(.2,.7,.24,1),
+    height .48s cubic-bezier(.2,.7,.24,1),
+    right .48s cubic-bezier(.2,.7,.24,1),
+    top .48s cubic-bezier(.2,.7,.24,1),
+    transform .48s cubic-bezier(.2,.7,.24,1),
     opacity var(--dial-fade-duration) ease;
 }
 
@@ -289,7 +291,7 @@
 @supports (animation-timeline: --crown-page-scroll) and (timeline-scope: --crown-page-scroll) {
   .crown-lab .stage-surface { timeline-scope: --crown-page-scroll; }
   .crown-lab .portfolio-scroll { scroll-timeline: --crown-page-scroll block; }
-  .crown-lab .adaptive-crown[data-motion=full][data-position=edge][data-reveal="0"][data-phase=rest][data-settling=false][data-rubber-return=false]:not([data-boundary]) :is(.dial-scene, .dial-dock, .dial-handle) {
+  .crown-lab .adaptive-crown[data-motion=full][data-position=edge][data-reveal="0"][data-phase=rest][data-settling=false][data-sizing=false][data-rubber-return=false]:not([data-boundary]) :is(.dial-scene, .dial-dock, .dial-handle) {
     top: var(--dial-track-top);
     animation: crown-follow-content auto linear both;
     animation-timeline: --crown-page-scroll;
