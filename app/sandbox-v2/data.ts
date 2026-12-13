@@ -221,6 +221,35 @@ export const EXPERIENCES: ExperienceOption[] = [
 
 export const PORTFOLIO_DATABASE: SandboxProject[] = [
   {
+    id: "universal-adaptive-crown",
+    title: "Universal Adaptive Crown",
+    subtitle: "An interactive lab for tactile navigation on the web.",
+    type: "Interaction Design Prototype",
+    status: "Live interaction lab · December 2026",
+    summary:
+      "Try an edge-on 3D dial that opens as you drag, scrolls with your finger, and lets you browse checkpoints before committing.",
+    thumbLabel: "Interaction",
+    maturity: "prototype",
+    maturityLabel: "Interactive Prototype",
+    href: "/work/universal-adaptive-crown?test=fullscreen",
+    ctaLabel: "Try the Crown Lab",
+    metadata: {
+      date: "December 2026",
+      hardware: "Web · touch and pointer",
+      tags: ["Interaction Design", "Touch Gestures", "React", "TypeScript"],
+    },
+    perspectives: ["builder", "inventor", "leader", "creative", "curious"],
+    evidence: [],
+    narrative: {
+      problem:
+        "Scrolling works well for nearby content. Longer pages need a way to explore distant checkpoints without losing your place.",
+      execution:
+        "A single 3D dial translates and rotates into view as you drag from the edge. Vertical movement scrolls the page content. Holding the dial disengages the clutch so you can browse checkpoints and confirm one when ready.",
+      insight:
+        "The live controls let you compare how geometry, materials, scroll gain, and release tolerance change the feel of the same gesture.",
+    },
+  },
+  {
     id: "roombridge",
     title: "RoomBridge",
     subtitle: "Familiar rooms become viewfinders and vehicles.",
@@ -712,35 +741,6 @@ export const PORTFOLIO_DATABASE: SandboxProject[] = [
         "Built a dual renderer portfolio system with a single source of truth feeding both a detailed narrative view and a compact executive brief. The interface uses audience lenses, dynamic featured project selection, reusable data structures, responsive case study routes, and a tuned visual system designed for fast scanning without hiding depth.",
       insight:
         "The portfolio became more than a presentation layer. It became a working proof of product thinking, information architecture, systems design, and taste under real constraints.",
-    },
-  },
-  {
-    id: "universal-adaptive-crown",
-    title: "Universal Adaptive Crown",
-    subtitle: "An interactive lab for tactile navigation on the web.",
-    type: "Interaction Design Prototype",
-    status: "Live interaction lab · December 2026",
-    summary:
-      "Try an edge-on 3D dial that opens as you drag, scrolls with your finger, and lets you browse checkpoints before committing.",
-    thumbLabel: "Interaction",
-    maturity: "prototype",
-    maturityLabel: "Interactive Prototype",
-    href: "/work/universal-adaptive-crown",
-    ctaLabel: "Try the Crown Lab",
-    metadata: {
-      date: "December 2026",
-      hardware: "Web · touch and pointer",
-      tags: ["Interaction Design", "Touch Gestures", "React", "TypeScript"],
-    },
-    perspectives: ["builder", "inventor", "creative", "curious"],
-    evidence: [],
-    narrative: {
-      problem:
-        "Scrolling works well for nearby content. Longer pages need a way to explore distant checkpoints without losing your place.",
-      execution:
-        "A single 3D dial translates and rotates into view as you drag from the edge. Vertical movement scrolls the page content. Holding the dial disengages the clutch so you can browse checkpoints and confirm one when ready.",
-      insight:
-        "The live controls let you compare how geometry, materials, scroll gain, and release tolerance change the feel of the same gesture.",
     },
   },
 ];

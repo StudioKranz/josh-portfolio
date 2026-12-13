@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowDown, ArrowDownUp, ArrowLeftRight, ArrowUpRight, Circle, Download, Focus, Layers2,
-  Layers3, List, Maximize, Minimize, RotateCcw, Save, SlidersHorizontal, X,
+  Layers3, List, Maximize, Minimize, Moon, RotateCcw, Save, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
 import { checkpoints, historyGroups, historyTabs, projects } from './content'
@@ -49,6 +49,8 @@ const materials: Record<Material, string> = {
   frosted: 'Frosted Glass',
 }
 const savedKey = 'studio-kranz-crown-settings-v1'
+const themeKey = 'studio-kranz-crown-theme'
+type Theme = 'light' | 'dark'
 const tabs = ['Geometry', 'Dial', 'Motion', 'Clutch'] as const
 
 function readSettings(): CrownSettings {
@@ -186,6 +188,8 @@ function Tuning({ settings, change, hidden, dismiss }: {
 
 export default function CrownLab() {
   const [settings, setSettings] = useState(defaultSettings)
+  const [theme, setTheme] = useState<Theme>('dark')
+  const themeOverride = useRef<Theme | null>(null)
   const [reduced, setReduced] = useState(false)
   const [stageSize, setStageSize] = useState({ width: 780, height: 333, dockOffset: 0 })
   const [active, setActive] = useState('overview')
@@ -210,6 +214,28 @@ export default function CrownLab() {
   const [nativeScroll, setNativeScroll] = useState(false)
 
   useEffect(() => () => clearTimeout(tuningTap.current?.timer), [])
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(themeKey)
+      if (saved === 'light' || saved === 'dark') themeOverride.current = saved
+    } catch {
+      // The switch still works for this visit without saved storage.
+    }
+    const preference = window.matchMedia('(prefers-color-scheme: light)')
+    const apply = () => setTheme(themeOverride.current ?? (preference.matches ? 'light' : 'dark'))
+    apply()
+    preference.addEventListener('change', apply)
+    return () => preference.removeEventListener('change', apply)
+  }, [])
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    themeOverride.current = next
+    setTheme(next)
+    try { localStorage.setItem(themeKey, next) } catch { /* keep the session choice */ }
+  }
+
 
   useEffect(() => {
     const sync = () => {
@@ -388,7 +414,12 @@ export default function CrownLab() {
     }
   }
 
-  return <div className="crown-lab" data-fullscreen={fullScreen}
+  const themeLabel = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+  const themeButton = <button type="button" className="button theme-toggle" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>
+    {theme === 'dark' ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+  </button>
+
+  return <div className="crown-lab" data-fullscreen={fullScreen} data-theme={theme}
     onPointerDown={startTuningPress} onPointerUp={finishTuningPress}
     onPointerMove={event => {
       const press = tuningPress.current
@@ -409,7 +440,10 @@ export default function CrownLab() {
     <a href="#crown-lab-main" className="skip">Skip to experiment</a>
     <header className="topbar"><div className="frame topbar-inner">
       <div className="brand"><Link href="/" aria-label="Studio Kranz portfolio"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> STUDIO KRANZ</Link><span className="brand-divider" /><span className="brand-lab">Interaction Lab</span></div>
-      <button className="button nav-button" ref={navButton} onClick={() => navigation.current?.showModal()}><List size={16} /> <span>Conventional nav</span></button>
+      <div className="topbar-actions">
+        {themeButton}
+        <button className="button nav-button" aria-label="Conventional nav" ref={navButton} onClick={() => navigation.current?.showModal()}><List size={16} /> <span>Conventional nav</span></button>
+      </div>
     </div></header>
     <main className="frame" id="crown-lab-main">
       <div className="introduction">
@@ -440,6 +474,7 @@ export default function CrownLab() {
                 <span className="tuning-toggle-label">Live tuning</span>
                 <span className="tuning-toggle-short">Tuning</span>
               </button>}
+              {fullScreen && themeButton}
             </header>
             <div className="stage-surface">
               <div className="stage" ref={stage}>

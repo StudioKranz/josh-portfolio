@@ -408,3 +408,33 @@
 .crown-lab .dial-zoom button:hover { background: #352744; }
 .crown-lab .dial-zoom button:disabled { opacity: .48; }
 .crown-lab .dial-zoom output { min-width: 34px; text-align: center; font: 11px var(--mono); }
+
+.crown-lab[data-theme=light] .adaptive-crown {
+  --face: 170 192 221;
+  --rim: 101 126 167;
+  --shine: 252 254 255;
+  --shadow: 87 100 137;
+  --dial-ink: #211a39;
+}
+
+.crown-lab[data-theme=light] .dial-display { --shine: 104 75 143; }
+.crown-lab[data-theme=light] .dial-readout { --shine: 110 86 147; }
+.crown-lab[data-theme=light] :is(.dial-center, .dial-center span, .dial-center small, .dial-engraving, .dial-handle) {
+  color: var(--dial-ink);
+  text-shadow: 0 1px 3px #f7f2ffbd;
+  filter: none;
+}
+.crown-lab[data-theme=light] .dial-center {
+  background: radial-gradient(ellipse at 43% 17%, #faf8ffb3, #e4dcef99);
+  border-color: #77609570;
+}
+.crown-lab[data-theme=light] .dial-bank-backdrop { background: radial-gradient(ellipse at 70% 35%, #e6ddef, #f8f4fb 76%); }
+.crown-lab[data-theme=light] :is(.dial-bank header, .dial-bank-items button, .dial-zoom, .dial-zoom button) { color: var(--light-ink); }
+.crown-lab[data-theme=light] :is(.dial-bank-items button, .dial-bank header button, .dial-zoom) {
+  background: var(--light-tint);
+  border-color: var(--light-border);
+}
+.crown-lab[data-theme=light] :is(.dial-bank-items button:is(:hover,[data-preview=true]), .dial-bank header button:hover, .dial-zoom button:hover) {
+  background: var(--light-selected);
+  border-color: #8671a4;
+}
