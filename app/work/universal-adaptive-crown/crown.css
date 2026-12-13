@@ -136,7 +136,7 @@
 .crown-lab .dial-center strong{font-size:clamp(15px,3.3vw,23px);line-height:1.05;letter-spacing:-.03em}
 .crown-lab .dial-hit{pointer-events:auto;position:absolute;z-index:4;right:var(--dial-hit-right);top:var(--dial-hit-top);transform:translateY(-50%);height:var(--dial-hit-height);width:var(--dial-hit-width);touch-action:none;cursor:grab;border:0;background:transparent;padding:0;outline-offset:-5px;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;user-select:none}
 .crown-lab .dial-hit:active{cursor:grabbing}
-.crown-lab .dial-handle{position:absolute;right:calc(var(--dial-inset) + var(--dial-thickness) / 2 + 11px);top:calc(50% + var(--dial-handle-offset));translate:0 -50%;display:grid;place-items:center;color:#f2e9ff;width:15px;height:24px;opacity:.84;filter:drop-shadow(0 1px 2px #211837)}
+.crown-lab .dial-handle{position:absolute;right:calc(var(--dial-inset) + var(--dial-thickness) / 2 + 11px);top:var(--dial-top);transform:translateY(-50%);display:grid;place-items:center;color:#f2e9ff;width:15px;height:24px;opacity:.84;filter:drop-shadow(0 1px 2px #211837)}
 .crown-lab .adaptive-crown:not([data-reveal="0"]) .dial-handle{display:none}
 .crown-lab .adaptive-crown[data-motion=reduced] .dial-scene{perspective:none}
 .crown-lab .adaptive-crown[data-motion=reduced] .dial-object{transform:scaleX(var(--dial-flat-scale))}
@@ -274,7 +274,6 @@
     width .24s cubic-bezier(.24,.72,.28,1),
     height .24s cubic-bezier(.24,.72,.28,1),
     right .24s cubic-bezier(.24,.72,.28,1),
-    top .24s cubic-bezier(.24,.72,.28,1),
     opacity var(--dial-fade-duration) ease;
 }
 
@@ -285,4 +284,18 @@
 .crown-lab .adaptive-crown[data-boundary] .dial-front {
   border-color: rgb(var(--shine) / .88);
   box-shadow: inset 0 0 0 2px rgb(var(--shine) / .4), 0 0 16px rgb(var(--rim) / .56);
+}
+
+@supports (animation-timeline: --crown-page-scroll) and (timeline-scope: --crown-page-scroll) {
+  .crown-lab .stage-surface { timeline-scope: --crown-page-scroll; }
+  .crown-lab .portfolio-scroll { scroll-timeline: --crown-page-scroll block; }
+  .crown-lab .adaptive-crown[data-motion=full][data-position=edge][data-reveal="0"][data-phase=rest][data-settling=false][data-rubber-return=false]:not([data-boundary]) :is(.dial-scene, .dial-dock, .dial-handle) {
+    top: var(--dial-track-top);
+    animation: crown-follow-content auto linear both;
+    animation-timeline: --crown-page-scroll;
+  }
+}
+@keyframes crown-follow-content {
+  from { translate: 0 0; }
+  to { translate: 0 var(--dial-track-height); }
 }
