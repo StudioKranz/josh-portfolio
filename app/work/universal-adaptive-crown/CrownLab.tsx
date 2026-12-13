@@ -10,7 +10,7 @@ import {
 import { AdaptiveCrown } from './AdaptiveCrown'
 import { checkpoints, historyGroups, historyTabs, projects } from './content'
 import type { HistoryTab } from './content'
-import { defaultSettings, maxDialZoom } from './crownConfig'
+import { defaultSettings, maxDialZoom, maxPrecisionHeight } from './crownConfig'
 import type { CrownSettings, Material } from './crownConfig'
 import './styles.css'
 
@@ -26,10 +26,11 @@ const geometry: Slider[] = [
 const transparency: Slider = { key: 'transparency', label: 'Transparency', min: 0, max: 85, unit: '%' }
 const closeup: Slider[] = [
   { key: 'middleScale', label: 'Middle wheel size', min: 1.6, max: 4.2, step: 0.1, unit: '×' },
-  { key: 'visibleFace', label: 'Visible face width', min: 14, max: 40, unit: '%' },
+  { key: 'visibleFace', label: 'Visible face width', min: 14, max: 72, unit: '%' },
   { key: 'dialZoom', label: 'Detail zoom', min: 1, max: maxDialZoom, step: 0.05, unit: '×' },
 ]
 const motion: Slider[] = [
+  { key: 'precisionHeight', label: 'Vertical Crown stretch', min: 1, max: maxPrecisionHeight, step: 0.05, unit: '×' },
   { key: 'sensitivity', label: 'Scroll sensitivity', min: 0.25, max: 3, step: 0.05, unit: '×' },
   { key: 'acceleration', label: 'Scroll acceleration', min: 0, max: 1.5, step: 0.05, unit: '×' },
   { key: 'threshold', label: 'Gesture threshold', min: 2, max: 28, unit: ' px' },
@@ -64,6 +65,7 @@ function readSettings(): CrownSettings {
     if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
     if (typeof saved.compactIdle === 'boolean') settings.compactIdle = saved.compactIdle
     if (typeof saved.contextPrecision === 'boolean') settings.contextPrecision = saved.contextPrecision
+    if (typeof saved.pinchHeight === 'boolean') settings.pinchHeight = saved.pinchHeight
     return settings
   } catch {
     return defaultSettings
@@ -111,13 +113,13 @@ function Tuning({ settings, change, hidden, dismiss }: {
     setMessage('Settings exported.')
   }
 
-  function slider({ key, label, min, max, step = 1, unit = '' }: Slider) {
+  function slider({ key, label, min, max, step = 1, unit = '' }: Slider, disabled = false) {
     const value = settings[key]
     const display = step < 1 ? value.toFixed(2) : value
     const id = `${fieldPrefix}-${key}`
     return <label className="range" key={key} htmlFor={id}>
       <span><span>{label}</span><output aria-hidden="true">{display}{unit}</output></span>
-      <input id={id} type="range" min={min} max={max} step={step} value={value}
+      <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
         aria-valuetext={`${display}${unit}`}
         style={{ '--range-fill': `${(value - min) / (max - min) * 100}%` } as CSSProperties}
         onChange={event => update(key, Number(event.target.value))} />
@@ -144,9 +146,9 @@ function Tuning({ settings, change, hidden, dismiss }: {
     </div>
     {tabs.map(name => <div key={name} role="tabpanel" className="tuning-fields" id={`settings-${name}`} aria-labelledby={`tab-${name}`} hidden={tab !== name}>
       {name === 'Geometry' && <>
-        {geometry.map(slider)}
+        {geometry.map(field => slider(field))}
         <label className="switch-label"><span>Compact Crown when idle</span><input type="checkbox" checked={settings.compactIdle} onChange={event => update('compactIdle', event.target.checked)} /></label>
-        <p className="tuning-note">Push right to dock in compact form. Turn idle compaction off to compare manual docking.</p>
+        <p className="tuning-note">Tap to tuck the Crown away. Drag vertically or give it a short pull left to bring it out. With idle compaction on, it shrinks in stages.</p>
         <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
         <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
           {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -155,11 +157,13 @@ function Tuning({ settings, change, hidden, dismiss }: {
         <label className="switch-label"><span>Adaptive appearance</span><input type="checkbox" checked={settings.adaptive} onChange={event => update('adaptive', event.target.checked)} /></label>
       </>}
       {name === 'Dial' && <>
-        {closeup.map(slider)}
-        <p className="tuning-note">Pinch the middle wheel to reveal the finer marks between sections.</p>
+        {closeup.map(field => slider(field))}
+        <p className="tuning-note">In the expanded view, pinch diagonally or use the zoom buttons to reveal finer marks.</p>
       </>}
       {name === 'Motion' && <>
-        {motion.map(slider)}
+        <label className="switch-label"><span>Pinch to stretch Crown</span><input type="checkbox" checked={settings.pinchHeight} onChange={event => update('pinchHeight', event.target.checked)} /></label>
+        <p className="tuning-note">Spread two fingers vertically on the non-compact Crown for finer scrolling. Pinch inward to return to normal.</p>
+        {motion.map(field => slider(field, field.key === 'precisionHeight' && !settings.pinchHeight))}
         <label className="switch-label"><span>Contextual precision</span><input type="checkbox" checked={settings.contextPrecision} onChange={event => update('contextPrecision', event.target.checked)} /></label>
         <p className="tuning-note">Drag slowly for precise scrolling. Moving faster increases the distance traveled through the portfolio.</p>
       </>}
@@ -167,7 +171,7 @@ function Tuning({ settings, change, hidden, dismiss }: {
         <label className="select-label"><span>Clutch mode</span><select value={settings.clutch} onChange={event => update('clutch', event.target.value as CrownSettings['clutch'])}>
           <option value="momentary">Momentary</option><option value="sustained">Sustained</option>
         </select></label>
-        {clutch.map(slider)}
+        {clutch.map(field => slider(field))}
         <p className="tuning-note">{settings.clutch === 'momentary' ? 'Hold in the labeled position to peek at nearby dials. Interact with a neighboring dial during the release window to keep Browse open.' : 'Hold in the labeled position to open nearby dials. Browse stays open when you lift.'}</p>
       </>}
     </div>)}
@@ -473,7 +477,8 @@ export default function CrownLab() {
               <AdaptiveCrown key={historyTab ?? 'portfolio'} items={dialItems} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
-                reducedMotion={reduced} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
+                reducedMotion={reduced} fullScreen={fullScreen} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
+                onHeightChange={precisionHeight => setSettings(value => ({ ...value, precisionHeight }))}
                 onZoom={dialZoom => setSettings(value => ({ ...value, dialZoom }))} />
               {historyTab && <label className="history-tab">
                 <span className="sr-only">Current sample tab</span>

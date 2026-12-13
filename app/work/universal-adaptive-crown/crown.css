@@ -20,7 +20,7 @@
   top: var(--dial-top);
   right: var(--dial-dock-right);
   width: var(--dial-dock-width);
-  height: calc(var(--dial-size) * .86);
+  height: calc(var(--dial-size) * var(--dial-height-scale) * .86);
   transform: translateY(calc(-50% + var(--dial-rubber-y) * .32));
   border-radius: 100% 0 0 100% / 42% 0 0 42%;
   background:
@@ -45,7 +45,7 @@
     opacity var(--dial-fade-duration) ease;
 }
 
-.crown-lab .dial-scene{width:var(--dial-size);height:var(--dial-size);position:absolute;z-index:2;top:var(--dial-top);right:var(--dial-inset);transform:translate(50%,calc(-50% + var(--dial-rubber-y)));perspective:var(--dial-perspective);pointer-events:none;opacity:var(--dial-scene-opacity);transition:opacity var(--dial-fade-duration) ease}
+.crown-lab .dial-scene{width:var(--dial-size);height:var(--dial-size);position:absolute;z-index:2;top:var(--dial-top);right:var(--dial-inset);transform:translate(50%,calc(-50% + var(--dial-rubber-y))) scaleY(var(--dial-height-scale));perspective:var(--dial-perspective);pointer-events:none;opacity:var(--dial-scene-opacity);transition:opacity var(--dial-fade-duration) ease}
 .crown-lab .dial-object{height:100%;width:100%;position:relative;transform-style:preserve-3d;transform:rotateY(var(--dial-rotation));isolation:auto}
 .crown-lab .adaptive-crown[data-settling=true] :is(.dial-scene,.dial-object,.dial-hit){transition:transform .25s cubic-bezier(.2,.85,.28,1),right .25s cubic-bezier(.2,.85,.28,1),top .25s cubic-bezier(.2,.85,.28,1),width .25s cubic-bezier(.2,.85,.28,1),height .25s cubic-bezier(.2,.85,.28,1),opacity var(--dial-fade-duration) ease}
 .crown-lab .dial-rotor {
@@ -274,11 +274,11 @@
 
 .crown-lab .adaptive-crown[data-sizing=true][data-settling=false]:not([data-phase=revealing]) :is(.dial-scene, .dial-dock, .dial-hit, .dial-handle, .dial-object) {
   transition:
-    width .48s cubic-bezier(.2,.7,.24,1),
-    height .48s cubic-bezier(.2,.7,.24,1),
-    right .48s cubic-bezier(.2,.7,.24,1),
-    top .48s cubic-bezier(.2,.7,.24,1),
-    transform .48s cubic-bezier(.2,.7,.24,1),
+    width var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    height var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    right var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    top var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    transform var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
     opacity var(--dial-fade-duration) ease;
 }
 
@@ -314,8 +314,45 @@
 
 .crown-lab .adaptive-crown[data-closeup=true] .dial-window { overflow: clip; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-front { backdrop-filter: none; }
-/* At close range, the face bevel supplies the rim without intersecting 3D flute planes. */
+.crown-lab .adaptive-crown[data-material=liquid][data-closeup=true] .dial-front {
+  -webkit-backdrop-filter: blur(5px) saturate(1.3);
+  backdrop-filter: blur(5px) saturate(1.3);
+  background:
+    radial-gradient(ellipse at 25% 11%, rgb(var(--shine) / calc(var(--dial-alpha) * var(--gloss))), transparent 53%),
+    radial-gradient(ellipse at 20% 84%, rgb(154 187 240 / calc(var(--dial-alpha) * .38)), transparent 39%),
+    linear-gradient(150deg, rgb(var(--face) / calc(var(--dial-alpha) * .37)), rgb(var(--shadow) / calc(var(--dial-alpha) * .88)));
+  box-shadow:
+    inset 0 0 0 2px rgb(232 250 255 / .22),
+    inset 0 0 0 6px rgb(112 167 229 / .13),
+    inset 0 0 0 11px rgb(18 27 54 / .29),
+    inset 0 0 32px 7px rgb(192 222 255 / .18),
+    0 8px 28px rgb(6 5 18 / .38);
+}
+
+.crown-lab .adaptive-crown[data-material=liquid][data-closeup=true] .dial-front::after {
+  content: "";
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  background: conic-gradient(from 220deg, transparent 3%, rgb(195 221 255 / .4) 16%, transparent 24% 39%, rgb(247 254 255 / .94) 47%, transparent 55% 78%, rgb(207 227 255 / .55) 90%, transparent 98%);
+  mask-image: radial-gradient(closest-side, transparent 96.7%, black 97.5%, transparent);
+}
+/* Parallel bevel layers preserve rim depth without intersecting the face. */
 .crown-lab .adaptive-crown[data-closeup=true] .dial-flute { display: none; }
+.crown-lab .dial-rim-depth {
+  position: absolute;
+  inset: .3%;
+  border-radius: 50%;
+  transform: translateZ(calc(var(--dial-thickness) * var(--rim-depth)));
+  backface-visibility: hidden;
+  background:
+    repeating-conic-gradient(from 2deg, rgb(var(--shine) / .31) 0deg 1.4deg, transparent 1.4deg 5deg, rgb(var(--shadow) / .41) 5deg 6.4deg),
+    conic-gradient(from 22deg, rgb(var(--rim) / .63), rgb(var(--shadow) / .74) 20%, rgb(var(--shine) / .59) 43%, rgb(var(--face) / .6) 66%, rgb(var(--shine) / .74) 86%, rgb(var(--rim) / .63));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 94%, #000 96%, #000 99%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 94%, #000 96%, #000 99%, transparent);
+}
+.crown-lab .adaptive-crown[data-motion=reduced] .dial-rim-depth { display: none; }
+.crown-lab .adaptive-crown[data-closeup=true] .dial-display { overflow: hidden; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-display .dial-mark-position { inset: 10%; }
 
 .crown-lab .dial-engraving {
@@ -326,7 +363,10 @@
   color: #f4f3ff;
   font-size: clamp(15px, 4.6vw, 25px);
   font-weight: 630;
+  max-width: min(14ch, calc(var(--dial-size) * .24));
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-shadow: 0 1px 3px #100c1c, 0 0 9px #171124;
   opacity: var(--dial-closeup);
 }
@@ -337,7 +377,7 @@
   font-weight: 520;
 }
 .crown-lab .dial-detail .dial-mark { height: 6px; width: 2px; opacity: .74; }
-.crown-lab .adaptive-crown[data-detail-level="0"] .dial-detail,
+.crown-lab .adaptive-crown[data-detail-level="1"] .dial-mark-position:not([data-current=true]) .dial-engraving,
 .crown-lab .adaptive-crown[data-detail-level="1"] .dial-detail[data-tier="2"] {
   display: none;
 }

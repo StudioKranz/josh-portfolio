@@ -32,13 +32,15 @@ export type CrownSettings = {
   adaptive: boolean
   compactIdle: boolean
   contextPrecision: boolean
+  pinchHeight: boolean
+  precisionHeight: number
 }
 
 export const defaultSettings: CrownSettings = {
   height: 264,
   compactHeight: 74,
   middleScale: 2.8,
-  visibleFace: 24,
+  visibleFace: 48,
   dialZoom: 1,
   protrusion: 14,
   thickness: 18,
@@ -56,6 +58,9 @@ export const defaultSettings: CrownSettings = {
   adaptive: true,
   compactIdle: true,
   contextPrecision: true,
+  pinchHeight: true,
+  precisionHeight: 1,
 }
 
 export const maxDialZoom = 2.4
+export const maxPrecisionHeight = 1.85
