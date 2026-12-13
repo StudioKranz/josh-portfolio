@@ -318,9 +318,9 @@
   -webkit-backdrop-filter: blur(5px) saturate(1.3);
   backdrop-filter: blur(5px) saturate(1.3);
   background:
-    radial-gradient(ellipse at 24% 12%, rgb(232 248 255 / calc(var(--dial-alpha) * .48)), transparent 46%),
+    radial-gradient(ellipse at 25% 11%, rgb(var(--shine) / calc(var(--dial-alpha) * var(--gloss))), transparent 53%),
     radial-gradient(ellipse at 20% 84%, rgb(154 187 240 / calc(var(--dial-alpha) * .38)), transparent 39%),
-    linear-gradient(142deg, rgb(var(--face) / calc(var(--dial-alpha) * .16)), rgb(var(--shadow) / calc(var(--dial-alpha) * .67)));
+    linear-gradient(150deg, rgb(var(--face) / calc(var(--dial-alpha) * .37)), rgb(var(--shadow) / calc(var(--dial-alpha) * .88)));
   box-shadow:
     inset 0 0 0 2px rgb(232 250 255 / .22),
     inset 0 0 0 6px rgb(112 167 229 / .13),
@@ -337,8 +337,21 @@
   background: conic-gradient(from 220deg, transparent 3%, rgb(195 221 255 / .4) 16%, transparent 24% 39%, rgb(247 254 255 / .94) 47%, transparent 55% 78%, rgb(207 227 255 / .55) 90%, transparent 98%);
   mask-image: radial-gradient(closest-side, transparent 96.7%, black 97.5%, transparent);
 }
-/* At close range, the face bevel supplies the rim without intersecting 3D flute planes. */
+/* Parallel bevel layers preserve rim depth without intersecting the face. */
 .crown-lab .adaptive-crown[data-closeup=true] .dial-flute { display: none; }
+.crown-lab .dial-rim-depth {
+  position: absolute;
+  inset: .3%;
+  border-radius: 50%;
+  transform: translateZ(calc(var(--dial-thickness) * var(--rim-depth)));
+  backface-visibility: hidden;
+  background:
+    repeating-conic-gradient(from 2deg, rgb(var(--shine) / .31) 0deg 1.4deg, transparent 1.4deg 5deg, rgb(var(--shadow) / .41) 5deg 6.4deg),
+    conic-gradient(from 22deg, rgb(var(--rim) / .63), rgb(var(--shadow) / .74) 20%, rgb(var(--shine) / .59) 43%, rgb(var(--face) / .6) 66%, rgb(var(--shine) / .74) 86%, rgb(var(--rim) / .63));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 94%, #000 96%, #000 99%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 94%, #000 96%, #000 99%, transparent);
+}
+.crown-lab .adaptive-crown[data-motion=reduced] .dial-rim-depth { display: none; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-display { overflow: hidden; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-display .dial-mark-position { inset: 10%; }
 

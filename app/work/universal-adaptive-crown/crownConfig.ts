@@ -40,7 +40,7 @@ export const defaultSettings: CrownSettings = {
   height: 264,
   compactHeight: 74,
   middleScale: 2.8,
-  visibleFace: 24,
+  visibleFace: 48,
   dialZoom: 1,
   protrusion: 14,
   thickness: 18,

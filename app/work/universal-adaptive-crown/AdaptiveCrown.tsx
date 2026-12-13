@@ -39,6 +39,8 @@ const sizeTransition = 480
 const edgeDropZone = 28
 const dockCommitDistance = 52
 const edgeIdleDelay = 1200
+const detailIdleDelay = 5500
+const rimDepths = [-0.5, -0.34, -0.18, 0, 0.18, 0.34]
 const precisionGain = 0.65
 const gridInset = 12
 const gridTop = 54
@@ -88,6 +90,7 @@ type Props = {
   scrollOffset?: number
   context?: CrownContext
   reducedMotion?: boolean
+  fullScreen?: boolean
   onSelect: (id: string) => void
   getItemProgress: (id: string) => number
   onScrollBy: (pixels: number) => number
@@ -98,7 +101,7 @@ type Props = {
 
 export function AdaptiveCrown({
   items, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
-  reducedMotion = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
+  reducedMotion = false, fullScreen = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
   const [reveal, setReveal] = useState(0)
@@ -124,6 +127,7 @@ export function AdaptiveCrown({
   const pinchOrigin = useRef<Pinch | null>(null)
   const timers = useRef({ hold: 0, release: 0, settle: 0, size: 0, rubber: 0, rubberRest: 0 })
   const input = useRef<HTMLButtonElement>(null)
+  const detailControls = useRef<HTMLDivElement>(null)
   const scene = useRef<HTMLDivElement>(null)
   const fraction = useRef(0)
   const heldReturn = useRef<Position | null>(null)
@@ -152,6 +156,25 @@ export function AdaptiveCrown({
   }, [reducedMotion])
 
   const scrollActivity = scrollOffset ?? progress
+
+  useEffect(() => setExpandedDetail(false), [fullScreen])
+
+  useEffect(() => {
+    if (!expandedDetail || position !== 0.5) return
+    const collapse = () => {
+      if (detailControls.current?.contains(document.activeElement)) input.current?.focus({ preventScroll: true })
+      animateSize()
+      setExpandedDetail(false)
+    }
+    const leavePage = () => { if (document.hidden) collapse() }
+    document.addEventListener('visibilitychange', leavePage)
+    const timeout = phase === 'rest' ? window.setTimeout(collapse, detailIdleDelay) : undefined
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener('visibilitychange', leavePage)
+    }
+  }, [animateSize, edgeActivity, expandedDetail, phase, position, scrollActivity, settings])
+
   useEffect(() => {
     if (position !== 0 || phase !== 'rest' || hovering) {
       setEdgeIdle(false)
@@ -243,7 +266,8 @@ export function AdaptiveCrown({
   const baseDiameter = blend(edgeDiameter, fullSize, towardFull)
   const middleDiameter = geometry.size * settings.middleScale * settings.dialZoom
   const diameter = blend(baseDiameter, middleDiameter, closeBlend)
-  const thickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
+  const regularThickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
+  const thickness = blend(regularThickness, geometry.thickness * 1.65, closeBlend)
   const visibleHalf = diameter / 2 * cosine
   const edgeProtrusion = blend(geometry.edge, Math.min(geometry.edge, 14), compactFraction)
   const protrusion = blend(edgeProtrusion, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
@@ -674,6 +698,8 @@ export function AdaptiveCrown({
               <div key={angle} className="dial-flute" style={{ '--flute-angle': `${angle}deg`, '--flute-light': light } as CSSProperties} />
             ))}
             <div className="dial-face dial-back" />
+            {expandedDetail && rimDepths.map(depth => <div className="dial-rim-depth" key={depth}
+              style={{ '--rim-depth': depth } as CSSProperties} />)}
             <div className="dial-face dial-front" />
             <div className="dial-face dial-display">
               <div className="dial-ticks" />
@@ -719,7 +745,7 @@ export function AdaptiveCrown({
         onPointerLeave={event => { if (event.pointerType === 'mouse') setHovering(false) }}
         onFocus={wakeEdge}
         onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }} />
-      {position === 0.5 && expandedDetail && <div className="dial-zoom" aria-label="Dial zoom" role="group">
+      {position === 0.5 && expandedDetail && <div className="dial-zoom" ref={detailControls} aria-label="Dial zoom" role="group">
         <button type="button" aria-label="Zoom out on dial" disabled={settings.dialZoom <= 1} onClick={() => onZoom(clamp(settings.dialZoom - 0.2, 1, maxDialZoom))}><Minus size={16} /></button>
         <output aria-label="Dial zoom level">{settings.dialZoom.toFixed(1)}×</output>
         <button type="button" aria-label="Zoom in on dial" disabled={settings.dialZoom >= maxDialZoom} onClick={() => onZoom(clamp(settings.dialZoom + 0.2, 1, maxDialZoom))}><Plus size={16} /></button>

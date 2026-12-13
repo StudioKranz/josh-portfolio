@@ -26,7 +26,7 @@ const geometry: Slider[] = [
 const transparency: Slider = { key: 'transparency', label: 'Transparency', min: 0, max: 85, unit: '%' }
 const closeup: Slider[] = [
   { key: 'middleScale', label: 'Middle wheel size', min: 1.6, max: 4.2, step: 0.1, unit: '×' },
-  { key: 'visibleFace', label: 'Visible face width', min: 14, max: 40, unit: '%' },
+  { key: 'visibleFace', label: 'Visible face width', min: 14, max: 72, unit: '%' },
   { key: 'dialZoom', label: 'Detail zoom', min: 1, max: maxDialZoom, step: 0.05, unit: '×' },
 ]
 const motion: Slider[] = [
@@ -477,7 +477,7 @@ export default function CrownLab() {
               <AdaptiveCrown key={historyTab ?? 'portfolio'} items={dialItems} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
-                reducedMotion={reduced} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
+                reducedMotion={reduced} fullScreen={fullScreen} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
                 onHeightChange={precisionHeight => setSettings(value => ({ ...value, precisionHeight }))}
                 onZoom={dialZoom => setSettings(value => ({ ...value, dialZoom }))} />
               {historyTab && <label className="history-tab">
