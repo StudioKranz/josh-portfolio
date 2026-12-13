@@ -36,10 +36,11 @@ type Gesture = {
   startY: number
   startPosition: Position
   startCandidate: number
-  axis: 'pending' | 'reveal' | 'scroll' | 'browse' | 'ignored'
+  axis: 'pending' | 'reveal' | 'scroll' | 'scrub' | 'browse' | 'ignored'
   sourceIndex?: number
   startedCompact: boolean
   precise: boolean
+  scrubOrigin?: { progress: number; travel: number }
   time: number
 }
 
@@ -56,11 +57,12 @@ type Props = {
   reducedMotion?: boolean
   onSelect: (id: string) => void
   onScrollBy: (pixels: number) => number
+  onScrollTo: (progress: number) => void
 }
 
 export function AdaptiveCrown({
   items, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
-  reducedMotion = false, onSelect, onScrollBy,
+  reducedMotion = false, onSelect, onScrollBy, onScrollTo,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
   const [reveal, setReveal] = useState(0)
@@ -75,17 +77,20 @@ export function AdaptiveCrown({
   const [edgeActivity, setEdgeActivity] = useState(0)
   const [hovering, setHovering] = useState(false)
   const [rubberTravel, setRubberTravel] = useState(0)
+  const [rubberIsScrubbing, setRubberIsScrubbing] = useState(false)
   const [rubberReturning, setRubberReturning] = useState(false)
   const blockedTravel = useRef(0)
   const gesture = useRef<Gesture | null>(null)
   const timers = useRef({ hold: 0, release: 0, settle: 0, rubber: 0, rubberRest: 0 })
   const input = useRef<HTMLButtonElement>(null)
+  const scene = useRef<HTMLDivElement>(null)
   const fraction = useRef(0)
   const heldReturn = useRef<Position | null>(null)
   const bankPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
   const bankActivation = useRef<{ button: HTMLButtonElement; time: number } | null>(null)
   const draggedButton = useRef<HTMLButtonElement | null>(null)
   const help = useId()
+  const scrollReadout = useId()
   const explorer = useId()
 
   useEffect(() => {
@@ -119,21 +124,24 @@ export function AdaptiveCrown({
     timers.current.rubberRest = window.setTimeout(() => setRubberReturning(false), 340)
   }, [reducedMotion])
 
-  const scrollCrown = useCallback((pixels: number, held = false) => {
-    if (pixels === 0) return
-    const overflow = onScrollBy(pixels)
+  const stretchRubber = useCallback((overflow: number, held: boolean, scrubbing = false) => {
     if (Math.abs(overflow) < 0.01) {
       releaseRubber()
       return
     }
-    const previous = Math.sign(blockedTravel.current) === Math.sign(overflow) ? blockedTravel.current : 0
+    const previous = !scrubbing && Math.sign(blockedTravel.current) === Math.sign(overflow) ? blockedTravel.current : 0
     blockedTravel.current = clamp(previous + overflow, -240, 240)
     setRubberReturning(false)
+    setRubberIsScrubbing(scrubbing)
     setRubberTravel(blockedTravel.current)
     clearTimeout(timers.current.rubberRest)
     clearTimeout(timers.current.rubber)
     if (!held) timers.current.rubber = window.setTimeout(releaseRubber, 100)
-  }, [onScrollBy, releaseRubber])
+  }, [releaseRubber])
+
+  const scrollCrown = useCallback((pixels: number, held = false) => {
+    if (pixels !== 0) stretchRubber(onScrollBy(pixels), held)
+  }, [onScrollBy, stretchRubber])
 
   const adaptive = settings.adaptive
   const size = Math.min(
@@ -165,8 +173,12 @@ export function AdaptiveCrown({
   const displayItem = items[liftedIndex ?? candidate ?? selectedIndex]
   const fullInset = width - (gridInset + (wheelIndex % columns) * (cellWidth + gridGap) + cellWidth / 2)
   const fullTop = gridTop + Math.floor(wheelIndex / columns) * (cellHeight + gridGap) + (cellHeight - tileLabelHeight) / 2
-  const centerTop = blend(height / 2, fullTop, towardFull)
   const edgeDiameter = blend(geometry.size, Math.min(geometry.size, settings.compactHeight), compactFraction)
+  const scrollProgress = clamp(progress, 0, 1)
+  const trackInset = Math.min(height / 2, edgeDiameter / 2 + 12)
+  const trackTravel = Math.max(0, height - trackInset * 2)
+  const edgeTop = trackInset + scrollProgress * trackTravel
+  const centerTop = blend(blend(edgeTop, height / 2, towardMiddle), fullTop, towardFull)
   const diameter = blend(edgeDiameter, fullSize, towardFull)
   const thickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
   const visibleHalf = diameter / 2 * cosine
@@ -177,7 +189,6 @@ export function AdaptiveCrown({
   const dockShift = dockOffset * (1 - detachment)
   const showBank = position === 1 && reveal > 0.85
   const fullHit = Math.max(44, fullSize + 10)
-  const scrollProgress = clamp(progress, 0, 1)
   const spin = scrollOffset === undefined ? scrollProgress * 1080 : scrollOffset * 0.82
   const edgeFaded = position === 0 && phase === 'rest' && edgeIdle && !hovering
   const isIdle = position === 0 ? edgeFaded : phase === 'rest'
@@ -186,6 +197,10 @@ export function AdaptiveCrown({
   const stretch = reducedMotion ? 0 : Math.min(reveal * 290, 38)
   const minimumHit = dockOffset > 100 && reveal < 0.08 ? 44 : 56
   const hitWidth = blend(Math.max(minimumHit, inset + visibleHalf + thickness / 2 + 8), fullHit, towardFull)
+  const laneInset = height * (1 - geometry.reach / 100) / 2
+  const laneTop = Math.min(laneInset, centerTop - diameter / 2 - 6)
+  const laneBottom = Math.max(height - laneInset, centerTop + diameter / 2 + 6)
+  const hitCenter = blend((laneTop + laneBottom) / 2, fullTop, towardFull)
   const rubberOffset = reducedMotion ? 0 : (26 * rubberTravel) / (Math.abs(rubberTravel) + 52)
   const boundary = rubberTravel < 0 ? 'top' : rubberTravel > 0 ? 'bottom' : undefined
   const dialStyle = {
@@ -203,19 +218,25 @@ export function AdaptiveCrown({
     '--dial-readout-opacity': clamp((reveal - 0.21) / 0.25, 0, 1) * (1 - towardFull),
     '--dial-inset': `${inset - dockShift}px`,
     '--dial-top': `${centerTop}px`,
+    '--dial-track-top': `${trackInset}px`,
+    '--dial-track-height': `${trackTravel}px`,
+    '--dial-track-progress': `${scrollProgress * 100}%`,
+    '--dial-track-opacity': (1 - towardMiddle) * (edgeFaded ? 0.27 : 0.62),
     '--dial-dock-right': `${-dockOffset}px`,
     '--dial-dock-width': `${glassReach + stretch}px`,
     '--dial-dock-opacity': dockFade,
     '--dial-rotation': `${theta}deg`,
     '--dial-spin': `${reducedMotion ? 0 : spin}deg`,
-    '--dial-rubber-y': `${-rubberOffset}px`,
+    '--dial-rubber-y': `${rubberIsScrubbing ? rubberOffset : -rubberOffset}px`,
     '--dial-rubber-spin': `${rubberOffset * 2.2}deg`,
     '--dial-flat-scale': Math.max(0.065, cosine),
     '--dial-thickness': `${thickness}px`,
     '--dial-alpha': clamp(geometry.alpha + (adaptive ? (isIdle ? -0.09 : 0.13) + reveal * 0.08 : 0), 0.08, 1),
     '--dial-hit-right': `${(fullInset - fullHit / 2) * towardFull - dockShift}px`,
     '--dial-hit-width': `${hitWidth}px`,
-    '--dial-hit-height': `${blend(height * geometry.reach / 100, fullHit, towardFull)}px`,
+    '--dial-hit-top': `${hitCenter}px`,
+    '--dial-hit-height': `${blend(laneBottom - laneTop, fullHit, towardFull)}px`,
+    '--dial-handle-offset': `${centerTop - hitCenter}px`,
     '--progress-angle': `${scrollProgress * 288}deg`,
   } as CSSProperties
 
@@ -292,6 +313,9 @@ export function AdaptiveCrown({
 
   function start(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex?: number) {
     if (!event.isPrimary || event.button !== 0 || gesture.current) return
+    const dialBounds = scene.current?.getBoundingClientRect()
+    const grabbed = position === 0 && !precise && trackTravel > 0 && dialBounds &&
+      event.clientY >= dialBounds.top - 6 && event.clientY <= dialBounds.bottom + 6
     event.currentTarget.setPointerCapture(event.pointerId)
     clearTimeout(timers.current.release)
     clearTimeout(timers.current.settle)
@@ -304,6 +328,7 @@ export function AdaptiveCrown({
       pointer: event.pointerId, y: event.clientY, startX: event.clientX,
       startY: event.clientY, startPosition: position, startCandidate: candidate ?? selectedIndex,
       sourceIndex, startedCompact: compact, precise, axis: 'pending', time: event.timeStamp,
+      scrubOrigin: grabbed ? { progress: scrollProgress, travel: trackTravel } : undefined,
     }
     gesture.current = drag
     if (position === 0.5 || compact) {
@@ -311,6 +336,7 @@ export function AdaptiveCrown({
         if (gesture.current !== drag || drag.axis !== 'pending') return
         if (drag.startedCompact) {
           drag.precise = true
+          drag.scrubOrigin = undefined
           setEdgeSize('precision')
           return
         }
@@ -340,10 +366,10 @@ export function AdaptiveCrown({
         drag.axis = x >= y && totalX > 0 ? 'reveal' : 'ignored'
         if (drag.axis === 'reveal') setLiftedIndex(drag.sourceIndex)
       } else {
-        drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : 'scroll'
+        drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : drag.scrubOrigin ? 'scrub' : 'scroll'
       }
       if (drag.axis === 'reveal') setPhase('revealing')
-      if (drag.axis === 'scroll') setPhase('scrolling')
+      if (drag.axis === 'scroll' || drag.axis === 'scrub') setPhase('scrolling')
     }
 
     if (drag.axis === 'reveal') {
@@ -359,6 +385,12 @@ export function AdaptiveCrown({
       const speed = Math.max(0, Math.abs(dy) / elapsed - 0.16)
       const gain = drag.precise ? precisionGain : 1 + Math.min(speed, 3.5) * settings.acceleration
       scrollCrown(-dy * settings.sensitivity * gain, true)
+    } else if (drag.axis === 'scrub' && drag.scrubOrigin) {
+      const { progress: startProgress, travel } = drag.scrubOrigin
+      const requested = startProgress + totalY / travel
+      const next = clamp(requested, 0, 1)
+      onScrollTo(next)
+      stretchRubber((requested - next) * travel * 3, true, true)
     } else if (drag.axis === 'browse') {
       previewCandidate(drag.startCandidate + Math.round(-totalY / 42))
     }
@@ -421,6 +453,12 @@ export function AdaptiveCrown({
       case 'PageDown':
         if (position !== 1) scrollCrown(event.key === 'PageDown' ? 260 : -260)
         break
+      case 'Home':
+      case 'End':
+        if (position === 1) return
+        releaseRubber()
+        onScrollTo(event.key === 'Home' ? 0 : 1)
+        break
       case ' ':
       case 'Enter':
         activate()
@@ -455,11 +493,13 @@ export function AdaptiveCrown({
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-edge-faded={edgeFaded}
       data-crown-size={compact ? 'compact' : precise ? 'precision' : 'full'} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Drag vertically to scroll. Tap or hold the small Crown for finer control. Drag left through the labeled view to browse neighboring dials. Drag any Browse dial right to bring it into focus. Use Left and Right to move between positions, or Up and Down and Enter to choose a Browse dial.</p>
+      <p className="sr-only" id={help}>Slide the Crown up or down to jump through the page. Drag beside it, or tap or hold the small Crown, for finer scrolling. In scroll mode, Home and End jump to the limits. Drag left through the labeled view to browse neighboring dials, then pull any dial right to bring it into focus.</p>
+      <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : precise ? 'Precision scroll' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
+      <div className="dial-track" aria-hidden="true" />
       <div className="dial-dock" aria-hidden="true" />
       <div className="dial-bank-backdrop" aria-hidden="true" />
-      <div className="dial-scene" aria-hidden="true">
+      <div className="dial-scene" ref={scene} aria-hidden="true">
         <div className="dial-object">
           <div className="dial-rotor">
             {rimFlutes.map(({ angle, light }) => (
@@ -482,7 +522,7 @@ export function AdaptiveCrown({
           </div>
         </div>
       </div>
-      <button className="dial-hit" aria-label="Adaptive Crown dial" aria-describedby={help} aria-expanded={showBank}
+      <button className="dial-hit" aria-label="Adaptive Crown dial" aria-describedby={`${help} ${scrollReadout}`} aria-expanded={showBank}
         aria-controls={showBank ? explorer : undefined} ref={input}
         onPointerDown={start} onPointerMove={move} onPointerUp={event => finish(event)}
         onLostPointerCapture={event => finish(event, true)} onPointerCancel={event => finish(event, true)}
