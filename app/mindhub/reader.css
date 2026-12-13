@@ -1,0 +1,34 @@
+.crown-lab.hub {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: radial-gradient(ellipse at top right, #9676ff17, transparent 60%), var(--bg);
+}
+.hub .hub-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px max(14px, calc(50vw - 360px));
+  border-bottom: 1px solid var(--stroke);
+}
+.hub footer.hub-bar {border-top: 1px solid var(--stroke); border-bottom: none}
+.hub-bar strong, .hub article h2 { display:flex; align-items:center; gap:8px }
+.hub-bar strong {letter-spacing:-.045em; font-size:20px}
+.hub-bar strong svg, .hub .conversation small, .hub article h2 {color:var(--violet)}
+.hub-bar span {margin-right:auto; color:var(--muted);font: 11px var(--mono)}
+.hub-bar .button {width:44px; height:44px; padding:0; justify-content:center}
+.hub-bar button:disabled {opacity:.4}
+.hub-bar select {background:var(--panel); border:1px solid var(--stroke); border-radius:10px; padding:0 8px; height:44px; max-width:51%; font-size:16px}
+.hub .stage-surface {position:relative; overflow:hidden}
+.crown-lab.hub[data-fullscreen=true] .portfolio-scroll {inset:0; padding:0 56px 0 20px; overflow-anchor:none}
+.hub .conversation {max-width:640px;margin:auto; padding-top:clamp(24px,6vh,64px)}
+.hub .conversation small {font: 11px var(--mono); letter-spacing:.14em}
+.hub h1 {font-size:clamp(32px,5vw,50px); line-height:1.04; font-weight:650; letter-spacing:-.055em; margin:12px 0 24px}
+.hub article {padding:20px 0 28px; font-size:17px; line-height:1.58}
+.hub article:last-child {min-height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.hub .question {width:fit-content; max-width:88%; margin:0 0 24px auto; padding:12px 17px; border-radius:20px 20px 4px 20px; background:#9976ed23}
+.hub article h2 {font-size:14px; font-weight:600; margin-bottom:7px}
+.hub article h2 span {font-weight:400; color:var(--muted)}
+@media(max-width:360px){.hub header span{font-size:0}.hub .hub-bar{gap:5px;padding-inline:8px}}

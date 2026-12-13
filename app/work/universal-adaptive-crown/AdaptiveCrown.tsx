@@ -45,10 +45,11 @@ const edgeCompactDelay = 12000
 const edgeReleaseTransition = 240
 const fineDragSpeed = 0.16
 const coarseDragSpeed = 0.95
-const dragResponseTime = 58
+const dragResponseTime = 95
+const speedFilterTime = 55
 const precisionEntryTravel = 24
 const precisionEntryTime = 110
-const precisionGrowthTime = 105
+const precisionGrowthTime = 165
 const edgeDropZone = 28
 const dockCommitDistance = 52
 const edgeIdleDelay = 1200
@@ -84,6 +85,8 @@ type Gesture = {
   startCandidate: number
   axis: 'pending' | 'reveal' | 'scroll' | 'scrub' | 'browse' | 'ignored'
   sourceIndex?: number
+  trackInset: number
+  speed?: number
   startedCompact: boolean
   grabbedWheel: boolean
   holdActivated?: boolean
@@ -94,6 +97,8 @@ type Gesture = {
 }
 
 type Props = {
+  scrubLane?: boolean
+  threadMarks?: readonly CrownItem[]
   items: readonly CrownItem[]
   selectedId: string
   settings: CrownSettings
@@ -114,7 +119,7 @@ type Props = {
 }
 
 export function AdaptiveCrown({
-  items, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
+  items, threadMarks, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
   reducedMotion = false, fullScreen = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
@@ -129,7 +134,7 @@ export function AdaptiveCrown({
   const [sizing, setSizing] = useState(0)
   const [expandedDetail, setExpandedDetail] = useState(false)
   const [edgeIdle, setEdgeIdle] = useState(false)
-  const [edgeSize, setEdgeSize] = useState<'full' | 'medium' | 'compact'>('full')
+  const [edgeSize, setEdgeSize] = useState<'full' | 'medium' | 'compact'>(scrubLane && settings.compactIdle ? 'compact' : 'full')
   const [edgePrecision, setEdgePrecision] = useState<number | null>(null)
   const [edgeActivity, setEdgeActivity] = useState(0)
   const [hovering, setHovering] = useState(false)
@@ -283,7 +288,8 @@ export function AdaptiveCrown({
   const edgeDiameter = blend(geometry.size, Math.min(geometry.size, settings.compactHeight), compactFraction)
   const scrollProgress = clamp(progress, 0, 1)
   const baseTrackInset = Math.min(height / 2, edgeDiameter / 2 + 12)
-  const trackInset = Math.min(Math.max(baseTrackInset, height * 0.43), edgeDiameter * heightScale / 2 + 12)
+  // Keep the scrollbar on the rail it was grabbed on while its diameter changes.
+  const trackInset = gesture.current?.edgeMotion ? gesture.current.trackInset : Math.min(Math.max(baseTrackInset, height * 0.43), edgeDiameter * heightScale / 2 + 12)
   const trackTravel = Math.max(0, height - trackInset * 2)
   const edgeTop = trackInset + (dockProgress ?? scrollProgress) * trackTravel
   const detailTop = height / 2 + (reducedMotion ? 0 : closeBlend * (scrollProgress - 0.5) * Math.min(52, height * 0.085))
@@ -466,7 +472,7 @@ export function AdaptiveCrown({
     const dialBounds = scene.current?.getBoundingClientRect()
     const grabbedWheel = !!dialBounds &&
       event.clientY >= dialBounds.top - 6 && event.clientY <= dialBounds.bottom + 6
-    const grabbed = position === 0 && trackTravel > 0 && grabbedWheel
+    const grabbed = position === 0 && trackTravel > 0 && (grabbedWheel || scrubLane)
     event.currentTarget.setPointerCapture(event.pointerId)
     clearTimeout(timers.current.release)
     clearTimeout(timers.current.settle)
@@ -479,10 +485,10 @@ export function AdaptiveCrown({
     const drag: Gesture = {
       pointer: event.pointerId, capture: event.currentTarget, y: event.clientY, startX: event.clientX,
       startY: event.clientY, startPosition: position, startReveal: fraction.current, startCandidate: candidate ?? selectedIndex,
-      sourceIndex, startedCompact: compact, grabbedWheel, precise: false, axis: 'pending', time: event.timeStamp,
+      sourceIndex, trackInset, startedCompact: compact, grabbedWheel, precise: false, axis: 'pending', time: event.timeStamp,
       scrub: grabbed ? {
         progress: scrollProgress,
-        travel: Math.max(1, height - Math.min(geometry.size, settings.compactHeight) - 24),
+        travel: Math.max(1, trackTravel),
         overflow: 0,
       } : undefined,
     }
@@ -493,7 +499,7 @@ export function AdaptiveCrown({
         if (drag.startedCompact) {
           drag.holdActivated = true
           drag.precise = true
-          drag.scrub = undefined
+          if (!scrubLane) drag.scrub = undefined
           return
         }
         heldReturn.current = settings.clutch === 'momentary' ? 0.5 : null
@@ -560,14 +566,19 @@ export function AdaptiveCrown({
       if (drag.axis === 'scroll' || drag.axis === 'scrub') setPhase('scrolling')
     }
 
-    const dy = event.clientY - drag.y
-    const elapsed = Math.max(8, event.timeStamp - drag.time)
-    const dragSpeed = Math.abs(dy) / elapsed
+    // Discard the dead zone once, so crossing it cannot dump a large first
+    // scroll delta into a long thread. Filter velocity only, never displacement.
+    const movement = event.clientY - drag.y
+    const dy = drag.speed === undefined ? Math.sign(movement) * Math.max(0, Math.abs(movement) - settings.threshold) : movement
+    const elapsed = Math.max(1, event.timeStamp - drag.time)
+    const sample = Math.min(4, Math.abs(movement) / elapsed)
+    const dragSpeed = blend(drag.speed ?? sample, sample, 1 - Math.exp(-elapsed / speedFilterTime))
+    drag.speed = dragSpeed
     if (drag.startPosition === 0 && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
       const motion = drag.edgeMotion ??= { precision: 1 - edgeCompactness, travel: 0, slowTime: 0 }
       const sampleTime = Math.min(elapsed, 40)
-      motion.travel += Math.abs(dy)
-      motion.slowTime = dragSpeed < 0.55 ? Math.min(precisionEntryTime, motion.slowTime + sampleTime) : 0
+      motion.travel += Math.abs(movement)
+      motion.slowTime = dragSpeed < (motion.slowTime >= precisionEntryTime ? 0.68 : 0.5) ? Math.min(precisionEntryTime, motion.slowTime + sampleTime) : 0
       const speedFraction = clamp((dragSpeed - fineDragSpeed) / (coarseDragSpeed - fineDragSpeed), 0, 1)
       const target = 1 - speedFraction * speedFraction * (3 - 2 * speedFraction)
       const growing = target > motion.precision
@@ -599,7 +610,7 @@ export function AdaptiveCrown({
       scrollCrown(-dy * settings.sensitivity * gain * edgeGain * stretchGain, true)
     } else if (drag.axis === 'scrub' && drag.scrub) {
       const scrub = drag.scrub
-      const gain = blend(1, 0.16, dragPrecision ?? 0)
+      const gain = drag.precise ? 0.16 : blend(1, 0.16, dragPrecision ?? 0)
       const requested = scrub.progress + dy * gain * stretchGain / scrub.travel
       scrub.progress = clamp(requested, 0, 1)
       const overflow = (requested - scrub.progress) * scrub.travel * 3
@@ -740,7 +751,9 @@ export function AdaptiveCrown({
   }
 
   const detailLevel = settings.dialZoom >= 1.58 ? 2 : 1
-  const marks = expandedDetail ? items.map(item => ({ ...item, progress: getItemProgress(item.id) })) : []
+  const activeMark = threadMarks?.reduce<string | undefined>((id, mark) =>
+    mark.progress <= scrollProgress + 0.001 ? mark.id : id, undefined) ?? displayItem?.id
+  const marks = expandedDetail ? threadMarks ?? items.map(item => ({ ...item, progress: getItemProgress(item.id) })) : []
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
@@ -771,8 +784,8 @@ export function AdaptiveCrown({
                 const next = marks[index + 1]
                 const details = item.details ?? []
                 return <div key={item.id}>
-                  <div className="dial-mark-position" data-current={item.id === displayItem?.id} style={{ '--mark-angle': `${markStart + item.progress * markTravel}deg` } as CSSProperties}>
-                    <i className="dial-mark" data-kind={item.kind} data-current={item.id === displayItem?.id} />
+                  <div className="dial-mark-position" data-current={item.id === activeMark} style={{ '--mark-angle': `${markStart + item.progress * markTravel}deg` } as CSSProperties}>
+                    <i className="dial-mark" data-kind={item.kind} data-current={item.id === activeMark} />
                     <span className="dial-engraving">{item.label}</span>
                   </div>
                   {next && details.map((label, detail) => {
@@ -789,9 +802,9 @@ export function AdaptiveCrown({
           </div>
           <div className="dial-face dial-readout">
             <div className="dial-ticks" />
-            {items.map(item => <div className="dial-mark-position" key={item.id}
+            {(threadMarks ?? items).map(item => <div className="dial-mark-position" key={item.id}
               style={{ '--mark-angle': `${36 + clamp(item.progress, 0, 1) * markTravel}deg` } as CSSProperties}>
-              <i className="dial-mark" data-kind={item.kind} data-current={item.id === displayItem?.id} />
+              <i className="dial-mark" data-kind={item.kind} data-current={item.id === activeMark} />
             </div>)}
             <div className="dial-center">
               <span>{displayItem?.kind ?? 'Crown'}</span>
