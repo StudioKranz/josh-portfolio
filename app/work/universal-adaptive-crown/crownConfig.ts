@@ -34,6 +34,7 @@ export type CrownSettings = {
   compactTap: boolean
   compactPull: boolean
   compactSwipe: boolean
+  slowScrollGrowth: boolean
   contextPrecision: boolean
   pinchHeight: boolean
   precisionHeight: number
@@ -63,6 +64,7 @@ export const defaultSettings: CrownSettings = {
   compactTap: true,
   compactPull: true,
   compactSwipe: true,
+  slowScrollGrowth: true,
   contextPrecision: true,
   pinchHeight: true,
   precisionHeight: 1,

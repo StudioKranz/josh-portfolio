@@ -57,6 +57,7 @@ const compactGestures = [
   ['compactTap', 'Tap to change Crown size'],
   ['compactPull', 'Short pull left to expand'],
   ['compactSwipe', 'Swipe right to compact'],
+  ['slowScrollGrowth', 'Grow during slow scrolling'],
 ] as const
 
 export function readSettings(): CrownSettings {
