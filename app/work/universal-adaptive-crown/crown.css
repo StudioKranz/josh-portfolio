@@ -309,6 +309,8 @@
 
 .crown-lab .adaptive-crown[data-closeup=true] .dial-window { overflow: clip; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-front { backdrop-filter: none; }
+/* At close range, the face bevel supplies the rim without intersecting 3D flute planes. */
+.crown-lab .adaptive-crown[data-closeup=true] .dial-flute { display: none; }
 .crown-lab .adaptive-crown[data-closeup=true] .dial-mark-position { inset: 10%; }
 .crown-lab .dial-center { opacity: calc(1 - var(--dial-closeup)); }
 
