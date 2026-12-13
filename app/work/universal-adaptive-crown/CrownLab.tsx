@@ -180,6 +180,7 @@ export default function CrownLab() {
   const viewport = useRef<HTMLDivElement>(null)
   const sections = useRef(new Map<string, HTMLElement>())
   const remainder = useRef(0)
+  const touchScrollFrame = useRef(0)
   const navigation = useRef<HTMLDialogElement>(null)
   const navButton = useRef<HTMLButtonElement>(null)
   const tuningButton = useRef<HTMLButtonElement>(null)
@@ -268,7 +269,7 @@ export default function CrownLab() {
     const pane = viewport.current
     if (!pane) return
     const max = pane.scrollHeight - pane.clientHeight
-    setProgress(max <= 0 ? 0 : Math.min(1, pane.scrollTop / max))
+    setProgress(max <= 0 ? 0 : Math.max(0, Math.min(1, pane.scrollTop / max)))
     setScrollOffset(pane.scrollTop)
     let latest = checkpoints[0].id
     for (const item of checkpoints) {
@@ -277,6 +278,27 @@ export default function CrownLab() {
     }
     setActive(latest)
     setNativeScroll(pane.scrollTop > 0)
+  }
+
+  function stopTouchScrollTracking() {
+    cancelAnimationFrame(touchScrollFrame.current)
+    touchScrollFrame.current = 0
+  }
+
+  useEffect(() => stopTouchScrollTracking, [])
+
+  function trackTouchScroll() {
+    if (touchScrollFrame.current) return
+    let last = viewport.current?.scrollTop
+    function measure() {
+      const next = viewport.current?.scrollTop
+      if (next !== last) {
+        last = next
+        scrollState()
+      }
+      touchScrollFrame.current = requestAnimationFrame(measure)
+    }
+    touchScrollFrame.current = requestAnimationFrame(measure)
   }
 
   function scrollBy(pixels: number) {
@@ -307,6 +329,14 @@ export default function CrownLab() {
   function select(id: string) {
     const section = sections.current.get(id)
     if (section) jumpTo(section.offsetTop)
+  }
+
+  function getItemProgress(id: string) {
+    const pane = viewport.current
+    const section = sections.current.get(id)
+    if (!pane || !section) return progress
+    const max = pane.scrollHeight - pane.clientHeight
+    return max > 0 ? Math.max(0, Math.min(1, section.offsetTop / max)) : 0
   }
 
   function sectionRef(id: string) {
@@ -374,7 +404,8 @@ export default function CrownLab() {
                 <div className="stage-grid" aria-hidden="true" />
                 <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
                 <div className="stage-label"><span>PORTFOLIO VIEW</span><span>{reduced ? 'REDUCED MOTION' : 'TOUCH / POINTER'}</span></div>
-                <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}>
+                <div className="portfolio-scroll" aria-label="Scrollable portfolio content" role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
+                  onTouchStart={trackTouchScroll} onTouchEnd={stopTouchScrollTracking} onTouchCancel={stopTouchScrollTracking}>
                   <section className="portfolio-section overview" ref={sectionRef('overview')}>
                     <span className="portfolio-kicker">STUDIO KRANZ / WORK</span>
                     <h3>Selected<br />work<span>.</span></h3>
@@ -397,7 +428,7 @@ export default function CrownLab() {
               <AdaptiveCrown items={checkpoints} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
-                reducedMotion={reduced} onSelect={select} onScrollBy={scrollBy} onScrollTo={scrollToProgress} />
+                reducedMotion={reduced} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress} />
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
               <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>

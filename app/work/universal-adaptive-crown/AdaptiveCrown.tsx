@@ -21,6 +21,7 @@ const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
 const middleResistance = 24
 const edgeDropZone = 28
+const dockCommitDistance = 52
 const edgeIdleDelay = 1200
 const precisionGain = 0.65
 const gridInset = 12
@@ -31,6 +32,7 @@ const tileLabelHeight = 28
 type Geometry = { size: number; edge: number; alpha: number; angle: number; thickness: number; reach: number }
 type Gesture = {
   pointer: number
+  capture: HTMLButtonElement
   y: number
   startX: number
   startY: number
@@ -56,19 +58,21 @@ type Props = {
   context?: CrownContext
   reducedMotion?: boolean
   onSelect: (id: string) => void
+  getItemProgress: (id: string) => number
   onScrollBy: (pixels: number) => number
   onScrollTo: (progress: number) => void
 }
 
 export function AdaptiveCrown({
   items, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
-  reducedMotion = false, onSelect, onScrollBy, onScrollTo,
+  reducedMotion = false, onSelect, getItemProgress, onScrollBy, onScrollTo,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
   const [reveal, setReveal] = useState(0)
   const [position, setPosition] = useState<Position>(0)
   const [candidate, setCandidate] = useState<number | null>(null)
   const [liftedIndex, setLiftedIndex] = useState<number | null>(null)
+  const [dockProgress, setDockProgress] = useState<number | null>(null)
   const [phase, setPhase] = useState<'rest' | 'engaged' | 'scrolling' | 'revealing'>('rest')
   const [frozen, setFrozen] = useState<Geometry | null>(null)
   const [settling, setSettling] = useState(false)
@@ -162,7 +166,8 @@ export function AdaptiveCrown({
   const compact = settings.compactIdle && position === 0 && edgeSize === 'compact'
   const compactFraction = compact ? 1 - clamp(towardMiddle * 1.6, 0, 1) : 0
   const precise = settings.compactIdle && position === 0 && edgeSize === 'precision'
-  const theta = blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
+  const docking = dockProgress !== null && position === 1
+  const theta = docking ? geometry.angle * (1 - reveal) : blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
   const cosine = Math.cos(theta * Math.PI / 180)
   const columns = width < 520 ? 2 : 3
   const rows = Math.ceil(Math.max(items.length, 1) / columns)
@@ -177,16 +182,18 @@ export function AdaptiveCrown({
   const scrollProgress = clamp(progress, 0, 1)
   const trackInset = Math.min(height / 2, edgeDiameter / 2 + 12)
   const trackTravel = Math.max(0, height - trackInset * 2)
-  const edgeTop = trackInset + scrollProgress * trackTravel
-  const centerTop = blend(blend(edgeTop, height / 2, towardMiddle), fullTop, towardFull)
-  const diameter = blend(edgeDiameter, fullSize, towardFull)
+  const edgeTop = trackInset + (dockProgress ?? scrollProgress) * trackTravel
+  const centerTop = docking ? blend(edgeTop, fullTop, reveal) : blend(blend(edgeTop, height / 2, towardMiddle), fullTop, towardFull)
+  const diameter = blend(edgeDiameter, fullSize, docking ? reveal : towardFull)
   const thickness = blend(geometry.thickness, Math.min(geometry.thickness, 11), compactFraction)
   const visibleHalf = diameter / 2 * cosine
   const edgeProtrusion = blend(geometry.edge, Math.min(geometry.edge, 14), compactFraction)
   const protrusion = blend(edgeProtrusion, geometry.size * Math.cos(middleAngle * Math.PI / 180) + 12, towardMiddle)
-  const inset = blend(protrusion - visibleHalf, fullInset, towardFull)
+  const inset = docking
+    ? blend(geometry.edge - edgeDiameter / 2 * Math.cos(geometry.angle * Math.PI / 180), fullInset, reveal)
+    : blend(protrusion - visibleHalf, fullInset, towardFull)
   const detachment = reducedMotion ? towardMiddle : clamp((towardMiddle - 0.10) / 0.90, 0, 1)
-  const dockShift = dockOffset * (1 - detachment)
+  const dockShift = dockOffset * (1 - (docking ? reveal : detachment))
   const showBank = position === 1 && reveal > 0.85
   const fullHit = Math.max(44, fullSize + 10)
   const spin = scrollOffset === undefined ? scrollProgress * 1080 : scrollOffset * 0.82
@@ -236,7 +243,6 @@ export function AdaptiveCrown({
     '--dial-hit-width': `${hitWidth}px`,
     '--dial-hit-top': `${hitCenter}px`,
     '--dial-hit-height': `${blend(laneBottom - laneTop, fullHit, towardFull)}px`,
-    '--dial-handle-offset': `${centerTop - hitCenter}px`,
     '--progress-angle': `${scrollProgress * 288}deg`,
   } as CSSProperties
 
@@ -250,11 +256,13 @@ export function AdaptiveCrown({
     setSettling(!reducedMotion)
     setPosition(next)
     writeReveal(next)
+    if (next !== 1) setDockProgress(null)
     if (position !== 0 || next !== 0) setEdgeSize('full')
     if (next !== 1) setCandidate(null)
     timers.current.settle = window.setTimeout(() => {
       setSettling(false)
       setLiftedIndex(null)
+      setDockProgress(null)
     }, reducedMotion ? 0 : next === 0 ? 345 : 260)
   }
 
@@ -322,10 +330,11 @@ export function AdaptiveCrown({
     releaseRubber()
     setSettling(false)
     setLiftedIndex(null)
+    setDockProgress(null)
     setFrozen(geometry)
     setPhase('engaged')
     const drag: Gesture = {
-      pointer: event.pointerId, y: event.clientY, startX: event.clientX,
+      pointer: event.pointerId, capture: event.currentTarget, y: event.clientY, startX: event.clientX,
       startY: event.clientY, startPosition: position, startCandidate: candidate ?? selectedIndex,
       sourceIndex, startedCompact: compact, precise, axis: 'pending', time: event.timeStamp,
       scrubOrigin: grabbed ? { progress: scrollProgress, travel: trackTravel } : undefined,
@@ -360,11 +369,22 @@ export function AdaptiveCrown({
       if (Math.hypot(x, y) < settings.threshold) return
       if (x < y * settings.axisBias && y < x * settings.axisBias && Math.max(x, y) < settings.threshold * 2.5) return
       clearTimeout(timers.current.hold)
-      if (drag.sourceIndex !== undefined) {
+      if (drag.startPosition === 1 && x >= y && totalX > 0) {
         bankPress.current = null
         draggedButton.current = event.currentTarget
-        drag.axis = x >= y && totalX > 0 ? 'reveal' : 'ignored'
-        if (drag.axis === 'reveal') setLiftedIndex(drag.sourceIndex)
+        drag.sourceIndex ??= selectedIndex
+        drag.axis = 'reveal'
+        setLiftedIndex(drag.sourceIndex)
+        const item = items[drag.sourceIndex]
+        setDockProgress(item && item.id !== selectedId ? getItemProgress(item.id) : scrollProgress)
+        if (input.current && drag.capture !== input.current) {
+          drag.capture = input.current
+          drag.capture.setPointerCapture(event.pointerId)
+        }
+      } else if (drag.sourceIndex !== undefined) {
+        bankPress.current = null
+        draggedButton.current = event.currentTarget
+        drag.axis = 'ignored'
       } else {
         drag.axis = x >= y ? 'reveal' : drag.startPosition === 1 ? 'browse' : drag.scrubOrigin ? 'scrub' : 'scroll'
       }
@@ -378,7 +398,10 @@ export function AdaptiveCrown({
       let resistance = 0
       if (!reducedMotion && drag.startPosition === 0) resistance = clamp(pull, 0, edgeResistance) * 0.76
       if (!reducedMotion && drag.startPosition === 0.5) resistance = clamp(pull, -middleResistance, middleResistance) * 0.42
-      writeReveal(drag.startPosition + (pull - resistance) / Math.max(100, geometry.size * 0.7))
+      const travel = drag.startPosition === 1 && drag.sourceIndex !== undefined
+        ? Math.max(72, document.documentElement.clientWidth - drag.startX - 12)
+        : Math.max(100, geometry.size * 0.7)
+      writeReveal(drag.startPosition + (pull - resistance) / travel)
     } else if (drag.axis === 'scroll') {
       const dy = event.clientY - drag.y
       const elapsed = Math.max(8, event.timeStamp - drag.time)
@@ -400,7 +423,7 @@ export function AdaptiveCrown({
 
   function finish(event: ReactPointerEvent<HTMLButtonElement>, cancel = false) {
     const drag = gesture.current
-    if (!drag || drag.pointer !== event.pointerId) return
+    if (!drag || drag.pointer !== event.pointerId || drag.capture !== event.currentTarget) return
     gesture.current = null
     clearTimeout(timers.current.hold)
     releaseRubber()
@@ -410,8 +433,11 @@ export function AdaptiveCrown({
       if (!cancel) clearHoldReturn()
       const atEdge = drag.startPosition === 1 && event.clientX > drag.startX &&
         event.clientX >= document.documentElement.clientWidth - edgeDropZone
-      const next = cancel ? drag.startPosition : atEdge ? 0 : positionFor(fraction.current)
       const item = drag.sourceIndex === undefined ? undefined : items[drag.sourceIndex]
+      const pulledRight = event.clientX - drag.startX >= dockCommitDistance
+      const next = cancel ? drag.startPosition : item && drag.startPosition === 1
+        ? (atEdge || pulledRight ? 0 : 1)
+        : atEdge ? 0 : positionFor(fraction.current)
       if (next !== 1 && item && item.id !== selectedId) {
         onSelect(item.id)
         setLiftedIndex(null)
@@ -498,6 +524,7 @@ export function AdaptiveCrown({
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : precise ? 'Precision scroll' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-track" aria-hidden="true" />
       <div className="dial-dock" aria-hidden="true" />
+      <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
       <div className="dial-bank-backdrop" aria-hidden="true" />
       <div className="dial-scene" ref={scene} aria-hidden="true">
         <div className="dial-object">
@@ -529,9 +556,7 @@ export function AdaptiveCrown({
         onPointerEnter={event => { if (event.pointerType === 'mouse') setHovering(true) }}
         onPointerLeave={event => { if (event.pointerType === 'mouse') setHovering(false) }}
         onFocus={wakeEdge}
-        onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }}>
-        <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
-      </button>
+        onKeyDown={keyboard} onClick={event => { if (event.detail === 0) activate() }} />
       {(position === 1 || towardFull > 0.18) && (
         <div className="dial-bank" id={explorer} aria-label="Neighboring Crown dials" role="group" aria-hidden={!showBank}
           onPointerDown={startBankPress} onPointerUp={finishBankPress}
