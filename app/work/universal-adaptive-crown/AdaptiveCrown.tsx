@@ -46,6 +46,9 @@ const edgeReleaseTransition = 240
 const fineDragSpeed = 0.16
 const coarseDragSpeed = 0.95
 const dragResponseTime = 58
+const precisionEntryTravel = 24
+const precisionEntryTime = 110
+const precisionGrowthTime = 105
 const edgeDropZone = 28
 const dockCommitDistance = 52
 const edgeIdleDelay = 1200
@@ -85,7 +88,7 @@ type Gesture = {
   grabbedWheel: boolean
   holdActivated?: boolean
   precise: boolean
-  edgePrecision?: number
+  edgeMotion?: { precision: number; travel: number; slowTime: number }
   scrub?: { progress: number; travel: number; overflow: number }
   time: number
 }
@@ -561,13 +564,20 @@ export function AdaptiveCrown({
     const elapsed = Math.max(8, event.timeStamp - drag.time)
     const dragSpeed = Math.abs(dy) / elapsed
     if (drag.startPosition === 0 && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
+      const motion = drag.edgeMotion ??= { precision: 1 - edgeCompactness, travel: 0, slowTime: 0 }
+      const sampleTime = Math.min(elapsed, 40)
+      motion.travel += Math.abs(dy)
+      motion.slowTime = dragSpeed < 0.55 ? Math.min(precisionEntryTime, motion.slowTime + sampleTime) : 0
       const speedFraction = clamp((dragSpeed - fineDragSpeed) / (coarseDragSpeed - fineDragSpeed), 0, 1)
       const target = 1 - speedFraction * speedFraction * (3 - 2 * speedFraction)
-      const response = 1 - Math.exp(-elapsed / dragResponseTime)
-      drag.edgePrecision = blend(drag.edgePrecision ?? target, target, response)
-      setEdgePrecision(drag.edgePrecision)
+      const growing = target > motion.precision
+      if (motion.travel >= precisionEntryTravel && (!growing || motion.slowTime >= precisionEntryTime)) {
+        const response = 1 - Math.exp(-sampleTime / (growing ? precisionGrowthTime : dragResponseTime))
+        motion.precision = blend(motion.precision, target, response)
+        setEdgePrecision(motion.precision)
+      }
     }
-    const dragPrecision = drag.edgePrecision
+    const dragPrecision = drag.edgeMotion?.precision
     const stretchGain = dragPrecision === undefined || !settings.pinchHeight
       ? precisionFactor
       : 1 / blend(1, settings.precisionHeight, dragPrecision)
@@ -633,7 +643,7 @@ export function AdaptiveCrown({
       const growAtEdge = !cancel && next === 0 && drag.startPosition === 0 && drag.startedCompact && fraction.current >= edgeGrowthStart
       land(next, cancel ? drag.startReveal : next)
       if (growAtEdge) setEdgeSize('medium')
-    } else if (drag.edgePrecision !== undefined) {
+    } else if (drag.edgeMotion) {
       animateSize(edgeReleaseTransition)
       setEdgePrecision(null)
       if (settings.compactIdle) setEdgeSize('compact')
