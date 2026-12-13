@@ -17,7 +17,10 @@ const rimFlutes = Array.from({ length: fluteCount }, (_, index) => {
 })
 
 type Position = 0 | 0.5 | 1
-const positionFor = (value: number): Position => value < 0.13 ? 0 : value < 0.87 ? 0.5 : 1
+const edgeSnapLimit = 0.13
+const edgeGrowthStart = 0.025
+const mediumCompactness = 0.48
+const positionFor = (value: number): Position => value < edgeSnapLimit ? 0 : value < 0.87 ? 0.5 : 1
 const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
 const middleResistance = 1.85
@@ -245,8 +248,12 @@ export function AdaptiveCrown({
   const towardMiddle = clamp(reveal * 2, 0, 1)
   const towardFull = clamp(reveal * 2 - 1, 0, 1)
   const compact = position === 0 && edgeSize === 'compact'
-  const edgeCompactness = edgeSize === 'compact' ? 1 : edgeSize === 'medium' ? 0.48 : 0
-  const compactFraction = position === 0 ? edgeCompactness * (1 - clamp(towardMiddle * 1.6, 0, 1)) : 0
+  const edgePullReady = compact && phase === 'revealing' && reveal >= edgeGrowthStart && reveal < edgeSnapLimit
+  const edgeCompactness = edgeSize === 'compact' ? 1 : edgeSize === 'medium' ? mediumCompactness : 0
+  const compactPull = reveal < edgeSnapLimit
+    ? blend(1, mediumCompactness, clamp(reveal / edgeSnapLimit, 0, 1))
+    : mediumCompactness * (1 - clamp((reveal - edgeSnapLimit) / (0.32 - edgeSnapLimit), 0, 1))
+  const compactFraction = compact ? compactPull : position === 0 ? edgeCompactness * (1 - clamp(towardMiddle * 1.6, 0, 1)) : 0
   const heightScale = settings.pinchHeight && !compact ? settings.precisionHeight : 1
   const crownStretch = blend(heightScale, 1, towardFull)
   const precisionFactor = 1 / heightScale
@@ -325,7 +332,7 @@ export function AdaptiveCrown({
     '--dial-track-opacity': (1 - towardMiddle) * (edgeFaded ? 0.27 : 0.62),
     '--dial-dock-right': `${-dockOffset}px`,
     '--dial-dock-width': `${glassReach + stretch}px`,
-    '--dial-dock-opacity': dockFade,
+    '--dial-dock-opacity': edgePullReady ? Math.max(dockFade, 0.7) : dockFade,
     '--dial-rotation': `${theta}deg`,
     '--dial-spin': `${reducedMotion ? (expandedDetail ? -Math.round(scrollProgress * markTravel / 12) * 12 : 0) : spin}deg`,
     '--dial-rubber-y': `${rubberIsScrubbing ? rubberOffset : -rubberOffset}px`,
@@ -552,10 +559,11 @@ export function AdaptiveCrown({
     if (drag.axis === 'reveal') {
       const pull = -totalX
       const edgeStretch = drag.startPosition === 0 ? clamp(pull, 0, edgeResistance) * 0.76 : 0
+      const compactStretch = drag.startedCompact ? clamp((pull - edgeResistance) / 34, 0, 1) * 18 : 0
       const travel = drag.startPosition === 1 && drag.sourceIndex !== undefined
         ? Math.max(42, document.documentElement.clientWidth - drag.startX - 8)
         : Math.max(100, geometry.size * 0.7)
-      const raw = drag.startReveal + (pull - (reducedMotion ? 0 : edgeStretch)) / travel
+      const raw = drag.startReveal + (pull - (reducedMotion ? 0 : edgeStretch + compactStretch)) / travel
       writeReveal(reducedMotion ? raw : elasticReveal(raw))
     } else if (drag.axis === 'scroll') {
       const speed = Math.max(0, dragSpeed - 0.16)
@@ -600,7 +608,9 @@ export function AdaptiveCrown({
         onSelect(item.id)
         input.current?.focus({ preventScroll: true })
       }
+      const growAtEdge = !cancel && next === 0 && drag.startPosition === 0 && drag.startedCompact && fraction.current >= edgeGrowthStart
       land(next, cancel ? drag.startReveal : next)
+      if (growAtEdge) setEdgeSize('medium')
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
       activate()
     }
@@ -699,7 +709,7 @@ export function AdaptiveCrown({
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
       data-motion={reducedMotion ? 'reduced' : 'full'} data-settling={settling} data-sizing={sizing && !reducedMotion} data-detail-size={expandedDetail ? 'large' : 'regular'} data-edge-faded={edgeFaded}
-      data-crown-size={position === 0 ? edgeSize : 'full'} data-boundary={boundary} data-rubber-return={rubberReturning}
+      data-crown-size={position === 0 ? edgeSize : 'full'} data-edge-pull-ready={edgePullReady} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-height-scale={crownStretch.toFixed(2)} data-closeup={closeBlend > 0.12} data-detail-level={detailLevel} data-dial-zoom={settings.dialZoom.toFixed(2)}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
       <p className="sr-only" id={help}>Slide up or down to scroll. Tap the edge Crown to tuck it away. Drag up or down to expand it again. Drag left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
