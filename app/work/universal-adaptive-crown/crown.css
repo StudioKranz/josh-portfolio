@@ -274,11 +274,11 @@
 
 .crown-lab .adaptive-crown[data-sizing=true][data-settling=false]:not([data-phase=revealing]) :is(.dial-scene, .dial-dock, .dial-hit, .dial-handle, .dial-object) {
   transition:
-    width .48s cubic-bezier(.2,.7,.24,1),
-    height .48s cubic-bezier(.2,.7,.24,1),
-    right .48s cubic-bezier(.2,.7,.24,1),
-    top .48s cubic-bezier(.2,.7,.24,1),
-    transform .48s cubic-bezier(.2,.7,.24,1),
+    width var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    height var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    right var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    top var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
+    transform var(--dial-size-duration) cubic-bezier(.2,.7,.24,1),
     opacity var(--dial-fade-duration) ease;
 }
 

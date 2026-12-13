@@ -148,7 +148,7 @@ function Tuning({ settings, change, hidden, dismiss }: {
       {name === 'Geometry' && <>
         {geometry.map(field => slider(field))}
         <label className="switch-label"><span>Compact Crown when idle</span><input type="checkbox" checked={settings.compactIdle} onChange={event => update('compactIdle', event.target.checked)} /></label>
-        <p className="tuning-note">Push right to dock in compact form. Turn idle compaction off to compare manual docking.</p>
+        <p className="tuning-note">Tap the edge Crown to tuck it away. Drag to bring it out. When idle compaction is on, it shrinks in stages after you let go.</p>
         <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
         <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
           {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
