@@ -384,7 +384,10 @@ export function AdaptiveCrown({
     setPosition(next)
     writeReveal(target)
     if (next !== 0) setDockProgress(null)
-    if (position !== 0 || next !== 0) setEdgeSize('full')
+    if (position !== 0 || next !== 0) {
+      const compactOnReturn = scrubLane && next === 0 && (position === 0.5 || settings.compactSwipe)
+      setEdgeSize(compactOnReturn ? 'compact' : 'full')
+    }
     if (next !== 1) setCandidate(null)
     if (next !== 0.5) setExpandedDetail(false)
     timers.current.settle = window.setTimeout(() => {
@@ -682,8 +685,7 @@ export function AdaptiveCrown({
         writeReveal(drag.startReveal)
       } else {
         land(next, cancel ? drag.startReveal : next)
-        if (scrubLane && settings.compactSwipe && next === 0 && !cancel) setEdgeSize('compact')
-        else if (growAtEdge) setEdgeSize('medium')
+        if (!scrubLane && growAtEdge) setEdgeSize('medium')
       }
     } else if (drag.edgeMotion) {
       animateSize(edgeReleaseTransition)
