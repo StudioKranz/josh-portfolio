@@ -161,7 +161,7 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
       {name === 'Geometry' && <>
         {geometry.map(field => slider(field))}
         <label className="switch-label"><span>Compact Crown when idle</span><input type="checkbox" checked={settings.compactIdle} onChange={event => update('compactIdle', event.target.checked)} /></label>
-        <p className="tuning-note">Drag quickly to cover more of the page. Slow down for a larger Crown and finer control. The Crown tucks away after release when idle compaction is on.</p>
+        {!showCompactGestures && <p className="tuning-note">Drag quickly to cover more of the page. Slow down for a larger Crown and finer control. The Crown tucks away after release when idle compaction is on.</p>}
         <div className="tuning-divider"><Layers3 size={14} /><span>MATERIAL</span></div>
         <label className="select-label"><span>Finish</span><select value={settings.material} onChange={event => update('material', event.target.value as Material)}>
           {Object.entries(materials).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -180,11 +180,12 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
             <input type="checkbox" checked={settings[key]} onChange={event => update(key, event.target.checked)} />
           </label>
         )}
+        {showCompactGestures && <p className="tuning-note">A short pull left holds the Crown open for fine scrolling. With slow-scroll growth on, a sustained slow drag can also hold it open after you lift. Idle compaction tucks it away after a pause.</p>}
         <label className="switch-label"><span>Pinch to stretch Crown</span><input type="checkbox" checked={settings.pinchHeight} onChange={event => update('pinchHeight', event.target.checked)} /></label>
         <p className="tuning-note">Spread two fingers vertically on the non-compact Crown for finer scrolling. Pinch inward to return to normal.</p>
         {motion.map(field => slider(field, field.key === 'precisionHeight' && !settings.pinchHeight))}
         <label className="switch-label"><span>Contextual precision</span><input type="checkbox" checked={settings.contextPrecision} onChange={event => update('contextPrecision', event.target.checked)} /></label>
-        <p className="tuning-note">Drag slowly for precise scrolling. Moving faster increases the distance traveled through the portfolio.</p>
+        {!showCompactGestures && <p className="tuning-note">Drag slowly for precise scrolling. Moving faster increases the distance traveled through the portfolio.</p>}
       </>}
       {name === 'Clutch' && <>
         <label className="select-label"><span>Clutch mode</span><select value={settings.clutch} onChange={event => update('clutch', event.target.value as CrownSettings['clutch'])}>

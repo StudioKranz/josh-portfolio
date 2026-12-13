@@ -57,6 +57,7 @@ const mindHubPrecision = {
   contraction: 250,
   deadband: 0.025,
   maxUpdate: 24,
+  latchThreshold: 0.6,
 }
 const edgeDropZone = 28
 const dockCommitDistance = 52
@@ -706,9 +707,13 @@ export function AdaptiveCrown({
         if (!scrubLane && growAtEdge) setEdgeSize('medium')
       }
     } else if (drag.edgeMotion) {
-      animateSize(edgeReleaseTransition)
       setEdgePrecision(null)
-      if (settings.compactIdle) setEdgeSize('compact')
+      const holdFineSize = scrubLane && !cancel && drag.edgeMotion.precision >= mindHubPrecision.latchThreshold
+      if (holdFineSize) resizeEdge('full')
+      else {
+        animateSize(edgeReleaseTransition)
+        if (settings.compactIdle) setEdgeSize('compact')
+      }
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
       if (!scrubLane || drag.startPosition !== 0 || settings.compactTap) activate()
     }
@@ -815,7 +820,7 @@ export function AdaptiveCrown({
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
       <p className="sr-only" id={help}>Slide up or down to scroll. {scrubLane ? <>
         {settings.compactTap && 'Tap the edge Crown to change its size. '}
-        {settings.compactPull && 'Pull slightly left to open the compact Crown. '}
+        {settings.compactPull && 'Pull slightly left to hold the Crown open for fine scrolling. '}
         {settings.compactSwipe && 'Swipe right to tuck it away. '}
         Press Enter on the edge Crown to change its size.{' '}
       </> : 'Tap the edge Crown to tuck it away. '}{(!scrubLane || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
