@@ -3,6 +3,7 @@ export type CrownItem = {
   label: string
   kind: 'Section' | 'Project' | 'Topic' | 'Note'
   progress: number
+  details?: readonly string[]
 }
 
 export type Material = 'liquid' | 'silver' | 'titanium' | 'graphite' | 'frosted'
@@ -12,6 +13,9 @@ export type CrownContext = 'idle' | 'reading' | 'discussion'
 export type CrownSettings = {
   height: number
   compactHeight: number
+  middleScale: number
+  visibleFace: number
+  dialZoom: number
   protrusion: number
   thickness: number
   angle: number
@@ -27,12 +31,16 @@ export type CrownSettings = {
   tolerance: number
   adaptive: boolean
   compactIdle: boolean
+  contextPrecision: boolean
 }
 
 export const defaultSettings: CrownSettings = {
   height: 264,
-  compactHeight: 56,
-  protrusion: 28,
+  compactHeight: 74,
+  middleScale: 2.8,
+  visibleFace: 24,
+  dialZoom: 1,
+  protrusion: 14,
   thickness: 18,
   angle: 86,
   transparency: 38,
@@ -47,4 +55,7 @@ export const defaultSettings: CrownSettings = {
   tolerance: 1100,
   adaptive: true,
   compactIdle: true,
+  contextPrecision: true,
 }
+
+export const maxDialZoom = 2.4
