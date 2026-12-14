@@ -52,3 +52,8 @@ export const historyGroups = {
   'iphone-product': groupHistory('iphone-product'),
   'airpods-listening': groupHistory('airpods-listening'),
 }
+
+export function resolveHistoryTab(history: string | null | undefined, tab: string | null | undefined): HistoryTab | null {
+  if (history !== '1') return null
+  return tab === 'airpods-listening' ? tab : 'iphone-product'
+}

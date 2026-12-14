@@ -8,7 +8,7 @@ import {
   Layers3, List, Maximize, Minimize, Moon, RotateCcw, Save, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
-import { checkpoints, historyGroups, historyTabs, projects } from './content'
+import { checkpoints, historyGroups, historyTabs, projects, resolveHistoryTab } from './content'
 import type { HistoryTab } from './content'
 import { defaultSettings, maxDialZoom, maxPrecisionHeight } from './crownConfig'
 import type { CrownSettings, Material } from './crownConfig'
@@ -204,19 +204,22 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
   </aside>
 }
 
-export default function CrownLab() {
+export default function CrownLab({ initialHistoryTab, initialFullScreen }: {
+  initialHistoryTab: HistoryTab | null
+  initialFullScreen: boolean
+}) {
   const [settings, setSettings] = useState(defaultSettings)
   const [theme, setTheme] = useState<Theme>('dark')
   const themeOverride = useRef<Theme | null>(null)
   const [reduced, setReduced] = useState(false)
   const [stageSize, setStageSize] = useState({ width: 780, height: 333, dockOffset: 0 })
-  const [active, setActive] = useState('overview')
+  const [active, setActive] = useState<string>(initialHistoryTab ?? 'overview')
   const [progress, setProgress] = useState(0)
   const [scrollOffset, setScrollOffset] = useState(0)
-  const [fullScreen, setFullScreen] = useState(false)
+  const [fullScreen, setFullScreen] = useState(initialFullScreen)
   const [tuningOpen, setTuningOpen] = useState(false)
-  const [historyTab, setHistoryTab] = useState<HistoryTab | null>(null)
-  const historyActive = useRef<HistoryTab | null>(null)
+  const [historyTab, setHistoryTab] = useState(initialHistoryTab)
+  const historyActive = useRef(initialHistoryTab)
   const historyGroup = historyTab ? historyGroups[historyTab] : null
   const dialItems = historyGroup?.checkpoints ?? checkpoints
   const stage = useRef<HTMLDivElement>(null)
@@ -261,9 +264,7 @@ export default function CrownLab() {
       const full = params.get('test') === 'fullscreen'
       setFullScreen(full)
       if (!full) setTuningOpen(false)
-      historyActive.current = params.get('history') === '1'
-        ? params.get('tab') === 'airpods-listening' ? 'airpods-listening' : 'iphone-product'
-        : null
+      historyActive.current = resolveHistoryTab(params.get('history'), params.get('tab'))
       setHistoryTab(historyActive.current)
     }
     sync()
@@ -527,7 +528,8 @@ export default function CrownLab() {
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <AdaptiveCrown key={historyTab ?? 'portfolio'} items={dialItems} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
+              <AdaptiveCrown key={historyTab ?? 'portfolio'} compactControls={Boolean(historyTab)}
+                items={dialItems} selectedId={active} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
                 reducedMotion={reduced} fullScreen={fullScreen} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
@@ -559,7 +561,7 @@ export default function CrownLab() {
             </div>
           </section>
         </div>
-        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen}
+        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen} showCompactGestures={Boolean(historyTab)}
           dismiss={fullScreen ? closeTuning : undefined} />
       </div>
       <footer className="page-footer"><span>Studio Kranz Interaction Lab</span><span><Circle size={8} /> Standalone prototype · 07 Dec 2026 proposal</span></footer>

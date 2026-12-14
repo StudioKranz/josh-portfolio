@@ -108,7 +108,7 @@ export default function Reader() {
           </article>)}
         </div>
       </div>
-      <AdaptiveCrown scrubLane items={topics} threadMarks={marks} selectedId={thread.id} settings={settings} {...size}
+      <AdaptiveCrown compactControls scrubLane items={topics} threadMarks={marks} selectedId={thread.id} settings={settings} {...size}
         context="discussion" progress={progress} fullScreen reducedMotion={reduced} onSelect={select}
         getItemProgress={id => saved.current.get(id) ?? 0} onScrollBy={scrollBy} onScrollTo={seek}
         onHeightChange={precisionHeight => setSettings(value => ({ ...value, precisionHeight }))}
