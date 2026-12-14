@@ -51,6 +51,14 @@ const speedFilterTime = 55
 const precisionEntryTravel = 24
 const precisionEntryTime = 110
 const precisionGrowthTime = 165
+const mindHubPrecision = {
+  speedFilter: 120,
+  growth: 200,
+  contraction: 250,
+  deadband: 0.025,
+  maxUpdate: 24,
+  latchThreshold: 0.6,
+}
 const edgeDropZone = 28
 const dockCommitDistance = 52
 const edgeIdleDelay = 1200
@@ -583,22 +591,33 @@ export function AdaptiveCrown({
     // scroll delta into a long thread. Filter velocity only, never displacement.
     const movement = event.clientY - drag.y
     const dy = drag.speed === undefined ? Math.sign(movement) * Math.max(0, Math.abs(movement) - settings.threshold) : movement
-    const elapsed = Math.max(1, event.timeStamp - drag.time)
+    const smoothCompactDrag = scrubLane && drag.startedCompact && settings.slowScrollGrowth
+    const elapsed = Math.max(smoothCompactDrag ? 8 : 1, event.timeStamp - drag.time)
     const sample = Math.min(4, Math.abs(movement) / elapsed)
-    const dragSpeed = blend(drag.speed ?? sample, sample, 1 - Math.exp(-elapsed / speedFilterTime))
+    const filterTime = smoothCompactDrag ? mindHubPrecision.speedFilter : speedFilterTime
+    const dragSpeed = blend(drag.speed ?? sample, sample, 1 - Math.exp(-elapsed / filterTime))
     drag.speed = dragSpeed
-    if (drag.startPosition === 0 && (!scrubLane || drag.startedCompact) && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
+    if (drag.startPosition === 0 && (!scrubLane || smoothCompactDrag) && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
       const motion = drag.edgeMotion ??= { precision: 1 - edgeCompactness, travel: 0, slowTime: 0 }
-      const sampleTime = Math.min(elapsed, 40)
+      const sampleTime = Math.min(elapsed, smoothCompactDrag ? 50 : 40)
       motion.travel += Math.abs(movement)
       motion.slowTime = dragSpeed < (motion.slowTime >= precisionEntryTime ? 0.68 : 0.5) ? Math.min(precisionEntryTime, motion.slowTime + sampleTime) : 0
       const speedFraction = clamp((dragSpeed - fineDragSpeed) / (coarseDragSpeed - fineDragSpeed), 0, 1)
       const target = 1 - speedFraction * speedFraction * (3 - 2 * speedFraction)
-      const growing = target > motion.precision
+      const difference = target - motion.precision
+      const growing = difference > 0
       if (motion.travel >= precisionEntryTravel && (!growing || motion.slowTime >= precisionEntryTime)) {
-        const response = 1 - Math.exp(-sampleTime / (growing ? precisionGrowthTime : dragResponseTime))
-        motion.precision = blend(motion.precision, target, response)
-        setEdgePrecision(motion.precision)
+        // Ignore small speed changes and let the diameter and scroll gain ease together.
+        const deadband = smoothCompactDrag ? mindHubPrecision.deadband : 0
+        if (Math.abs(difference) > deadband) {
+          const duration = growing
+            ? (smoothCompactDrag ? mindHubPrecision.growth : precisionGrowthTime)
+            : (smoothCompactDrag ? mindHubPrecision.contraction : dragResponseTime)
+          const updateTime = smoothCompactDrag ? Math.min(sampleTime, mindHubPrecision.maxUpdate) : sampleTime
+          const response = 1 - Math.exp(-updateTime / duration)
+          motion.precision = blend(motion.precision, target - Math.sign(difference) * deadband, response)
+          setEdgePrecision(motion.precision)
+        }
       }
     }
     const dragPrecision = drag.edgeMotion?.precision
@@ -688,9 +707,13 @@ export function AdaptiveCrown({
         if (!scrubLane && growAtEdge) setEdgeSize('medium')
       }
     } else if (drag.edgeMotion) {
-      animateSize(edgeReleaseTransition)
       setEdgePrecision(null)
-      if (settings.compactIdle) setEdgeSize('compact')
+      const holdFineSize = scrubLane && !cancel && drag.edgeMotion.precision >= mindHubPrecision.latchThreshold
+      if (holdFineSize) resizeEdge('full')
+      else {
+        animateSize(edgeReleaseTransition)
+        if (settings.compactIdle) setEdgeSize('compact')
+      }
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
       if (!scrubLane || drag.startPosition !== 0 || settings.compactTap) activate()
     }
@@ -797,10 +820,10 @@ export function AdaptiveCrown({
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
       <p className="sr-only" id={help}>Slide up or down to scroll. {scrubLane ? <>
         {settings.compactTap && 'Tap the edge Crown to change its size. '}
-        {settings.compactPull && 'Pull slightly left to open the compact Crown. '}
+        {settings.compactPull && 'Pull slightly left to hold the Crown open for fine scrolling. '}
         {settings.compactSwipe && 'Swipe right to tuck it away. '}
         Press Enter on the edge Crown to change its size.{' '}
-      </> : 'Tap the edge Crown to tuck it away. '}Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
+      </> : 'Tap the edge Crown to tuck it away. '}{(!scrubLane || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : compact ? 'Compact Crown' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-track" aria-hidden="true" />
