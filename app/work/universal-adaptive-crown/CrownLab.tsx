@@ -85,12 +85,12 @@ const guideCheckpoints: CrownItem[] = guideGroups.map(({ label, fields }) => ({
   progress: guideFields.indexOf(fields[0]) / (guideFields.length - 1),
 }))
 
-function TuningSlider({ field, value, change, disabled = false, labelledBy, describedBy }: {
+function TuningSlider({ field, value, change, disabled = false, hideLabel = false, describedBy }: {
   field: Slider
   value: number
   change: (value: number) => void
   disabled?: boolean
-  labelledBy?: string
+  hideLabel?: boolean
   describedBy?: string
 }) {
   const id = useId()
@@ -98,37 +98,39 @@ function TuningSlider({ field, value, change, disabled = false, labelledBy, desc
   const display = step < 1 ? value.toFixed(2) : value
 
   return <label className="range" htmlFor={id}>
-    <span>{!labelledBy && <span>{label}</span>}<output aria-hidden="true">{display}{unit}</output></span>
+    <span><span className={hideLabel ? 'sr-only' : undefined}>{label}</span><output aria-hidden="true">{display}{unit}</output></span>
     <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
-      aria-labelledby={labelledBy} aria-describedby={describedBy} aria-valuetext={`${display}${unit}`}
+      aria-describedby={describedBy} aria-valuetext={`${display}${unit}`}
       style={{ '--range-fill': `${(value - min) / (max - min) * 100}%` } as CSSProperties}
       onChange={event => change(Number(event.target.value))} />
   </label>
 }
 
-function GuideControl({ field, settings, change, heading, description }: {
+function GuideControl({ field, settings, change, description }: {
   field: GuideField
   settings: CrownSettings
   change: (settings: CrownSettings) => void
-  heading: string
   description: string
 }) {
   if ('min' in field) {
-    return <TuningSlider field={field} value={settings[field.key]} labelledBy={heading} describedBy={description}
+    return <TuningSlider field={field} value={settings[field.key]} hideLabel describedBy={description}
       disabled={field.key === 'precisionHeight' && !settings.pinchHeight}
       change={value => change({ ...settings, [field.key]: value })} />
   }
   const { key } = field
   if (key === 'material' || key === 'clutch') {
     const options = key === 'material' ? materials : { momentary: 'Momentary', sustained: 'Sustained' }
-    return <div className="select-label"><select aria-labelledby={heading} aria-describedby={description}
+    return <label className="select-label"><span className="sr-only">{field.label}</span>
+      <select aria-describedby={description}
       value={settings[key]} onChange={event => change({ ...settings, [key]: event.target.value })}>
       {Object.entries(options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-    </select></div>
+      </select>
+    </label>
   }
   return <label className="switch-label">
-    <span>{settings[key] ? 'On' : 'Off'}</span>
-    <input type="checkbox" aria-labelledby={heading} aria-describedby={description}
+    <span className="sr-only">{field.label}</span>
+    <span aria-hidden="true">{settings[key] ? 'On' : 'Off'}</span>
+    <input type="checkbox" aria-describedby={description}
       checked={settings[key]} onChange={event => change({ ...settings, [key]: event.target.checked })} />
   </label>
 }
@@ -608,7 +610,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                         <h3 id={heading}>{field.label}</h3>
                         <p id={description}>{tuningExplanations[field.key]}</p>
                         <div className="guide-control">
-                          <GuideControl field={field} settings={settings} change={setSettings} heading={heading} description={description} />
+                          <GuideControl field={field} settings={settings} change={setSettings} description={description} />
                         </div>
                       </div>
                     </section>
