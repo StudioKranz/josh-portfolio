@@ -51,7 +51,7 @@ const speedFilterTime = 55
 const precisionEntryTravel = 24
 const precisionEntryTime = 110
 const precisionGrowthTime = 165
-const mindHubPrecision = {
+const compactDragMotion = {
   speedFilter: 120,
   growth: 200,
   contraction: 250,
@@ -106,6 +106,7 @@ type Gesture = {
 }
 
 type Props = {
+  compactControls?: boolean
   scrubLane?: boolean
   threadMarks?: readonly CrownItem[]
   items: readonly CrownItem[]
@@ -128,7 +129,7 @@ type Props = {
 }
 
 export function AdaptiveCrown({
-  items, threadMarks, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
+  items, threadMarks, compactControls = false, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
   reducedMotion = false, fullScreen = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
@@ -143,7 +144,7 @@ export function AdaptiveCrown({
   const [sizing, setSizing] = useState(0)
   const [expandedDetail, setExpandedDetail] = useState(false)
   const [edgeIdle, setEdgeIdle] = useState(false)
-  const [edgeSize, setEdgeSize] = useState<'full' | 'medium' | 'compact'>(scrubLane ? 'compact' : 'full')
+  const [edgeSize, setEdgeSize] = useState<'full' | 'medium' | 'compact'>(compactControls ? 'compact' : 'full')
   const [edgeSwipe, setEdgeSwipe] = useState(0)
   const [edgePrecision, setEdgePrecision] = useState<number | null>(null)
   const [edgeActivity, setEdgeActivity] = useState(0)
@@ -277,13 +278,13 @@ export function AdaptiveCrown({
     ? blend(1, mediumCompactness, clamp(reveal / edgeSnapLimit, 0, 1))
     : mediumCompactness * (1 - clamp((reveal - edgeSnapLimit) / (0.32 - edgeSnapLimit), 0, 1))
   const swipeCommit = Math.max(20, settings.threshold + 5)
-  const restingCompactness = scrubLane && position === 0
+  const restingCompactness = compactControls && position === 0
     ? (edgeSwipe >= 0 ? blend(edgeCompactness, 0, edgeSwipe) : blend(edgeCompactness, 1, -edgeSwipe)) *
       (1 - clamp(towardMiddle * 1.6, 0, 1))
     : compact ? compactPull : position === 0 ? edgeCompactness * (1 - clamp(towardMiddle * 1.6, 0, 1)) : 0
   const compactFraction = edgePrecision === null ? restingCompactness : 1 - edgePrecision
   const heightScale = settings.pinchHeight
-    ? scrubLane && edgePrecision === null ? blend(settings.precisionHeight, 1, restingCompactness)
+    ? compactControls && edgePrecision === null ? blend(settings.precisionHeight, 1, restingCompactness)
       : edgePrecision === null ? (compact ? 1 : settings.precisionHeight) : blend(1, settings.precisionHeight, edgePrecision)
     : 1
   const crownStretch = blend(heightScale, 1, towardFull)
@@ -393,7 +394,7 @@ export function AdaptiveCrown({
     writeReveal(target)
     if (next !== 0) setDockProgress(null)
     if (position !== 0 || next !== 0) {
-      const compactOnReturn = scrubLane && next === 0 && (position === 0.5 || settings.compactSwipe)
+      const compactOnReturn = compactControls && next === 0 && (position === 0.5 || settings.compactSwipe)
       setEdgeSize(compactOnReturn ? 'compact' : 'full')
     }
     if (next !== 1) setCandidate(null)
@@ -425,7 +426,7 @@ export function AdaptiveCrown({
   }
 
   function resizeEdge(next: 'compact' | 'full') {
-    animateSize(scrubLane ? manualEdgeTransition : edgeSizeTransition)
+    animateSize(compactControls ? manualEdgeTransition : edgeSizeTransition)
     setEdgeSize(next)
   }
 
@@ -439,7 +440,7 @@ export function AdaptiveCrown({
     if (position === 0.5) {
       animateSize()
       setExpandedDetail(expanded => !expanded)
-    } else if (compact && scrubLane) resizeEdge('full')
+    } else if (compact && compactControls) resizeEdge('full')
     else if (!compact) resizeEdge('compact')
     wakeEdge()
   }
@@ -591,13 +592,13 @@ export function AdaptiveCrown({
     // scroll delta into a long thread. Filter velocity only, never displacement.
     const movement = event.clientY - drag.y
     const dy = drag.speed === undefined ? Math.sign(movement) * Math.max(0, Math.abs(movement) - settings.threshold) : movement
-    const smoothCompactDrag = scrubLane && drag.startedCompact && settings.slowScrollGrowth
+    const smoothCompactDrag = compactControls && drag.startedCompact && settings.slowScrollGrowth
     const elapsed = Math.max(smoothCompactDrag ? 8 : 1, event.timeStamp - drag.time)
     const sample = Math.min(4, Math.abs(movement) / elapsed)
-    const filterTime = smoothCompactDrag ? mindHubPrecision.speedFilter : speedFilterTime
+    const filterTime = smoothCompactDrag ? compactDragMotion.speedFilter : speedFilterTime
     const dragSpeed = blend(drag.speed ?? sample, sample, 1 - Math.exp(-elapsed / filterTime))
     drag.speed = dragSpeed
-    if (drag.startPosition === 0 && (!scrubLane || smoothCompactDrag) && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
+    if (drag.startPosition === 0 && (!compactControls || smoothCompactDrag) && dy !== 0 && (drag.axis === 'scroll' || drag.axis === 'scrub')) {
       const motion = drag.edgeMotion ??= { precision: 1 - edgeCompactness, travel: 0, slowTime: 0 }
       const sampleTime = Math.min(elapsed, smoothCompactDrag ? 50 : 40)
       motion.travel += Math.abs(movement)
@@ -608,12 +609,12 @@ export function AdaptiveCrown({
       const growing = difference > 0
       if (motion.travel >= precisionEntryTravel && (!growing || motion.slowTime >= precisionEntryTime)) {
         // Ignore small speed changes and let the diameter and scroll gain ease together.
-        const deadband = smoothCompactDrag ? mindHubPrecision.deadband : 0
+        const deadband = smoothCompactDrag ? compactDragMotion.deadband : 0
         if (Math.abs(difference) > deadband) {
           const duration = growing
-            ? (smoothCompactDrag ? mindHubPrecision.growth : precisionGrowthTime)
-            : (smoothCompactDrag ? mindHubPrecision.contraction : dragResponseTime)
-          const updateTime = smoothCompactDrag ? Math.min(sampleTime, mindHubPrecision.maxUpdate) : sampleTime
+            ? (smoothCompactDrag ? compactDragMotion.growth : precisionGrowthTime)
+            : (smoothCompactDrag ? compactDragMotion.contraction : dragResponseTime)
+          const updateTime = smoothCompactDrag ? Math.min(sampleTime, compactDragMotion.maxUpdate) : sampleTime
           const response = 1 - Math.exp(-updateTime / duration)
           motion.precision = blend(motion.precision, target - Math.sign(difference) * deadband, response)
           setEdgePrecision(motion.precision)
@@ -627,18 +628,18 @@ export function AdaptiveCrown({
 
     if (drag.axis === 'reveal') {
       const pull = -totalX
-      if (scrubLane && drag.startPosition === 0) {
+      if (compactControls && drag.startPosition === 0) {
         const amount = clamp((x - settings.threshold) / (swipeCommit + 10 - settings.threshold), 0, 1)
         if (drag.startedCompact) setEdgeSwipe(pull > 0 && settings.compactPull ? amount : 0)
         else setEdgeSwipe(pull < 0 && settings.compactSwipe ? -amount : 0)
       }
       const edgeStretch = drag.startPosition === 0 ? clamp(pull, 0, edgeResistance) * 0.76 : 0
-      const compactStretch = drag.startedCompact && !scrubLane ? clamp((pull - edgeResistance) / 34, 0, 1) * 18 : 0
+      const compactStretch = drag.startedCompact && !compactControls ? clamp((pull - edgeResistance) / 34, 0, 1) * 18 : 0
       const travel = drag.startPosition === 1 && drag.sourceIndex !== undefined
         ? Math.max(42, document.documentElement.clientWidth - drag.startX - 8)
         : Math.max(100, geometry.size * 0.7)
       const regularPull = pull - (reducedMotion ? 0 : edgeStretch + compactStretch)
-      const revealPull = scrubLane && drag.startedCompact
+      const revealPull = compactControls && drag.startedCompact
         ? Math.max(0, regularPull - (reducedMotion ? swipeCommit : swipeCommit * 0.24))
         : regularPull
       const raw = drag.startReveal + revealPull / travel
@@ -651,7 +652,7 @@ export function AdaptiveCrown({
       scrollCrown(-dy * settings.sensitivity * gain * edgeGain * stretchGain, true)
     } else if (drag.axis === 'scrub' && drag.scrub) {
       const scrub = drag.scrub
-      const gain = drag.precise ? 0.16 : blend(1, 0.16, dragPrecision ?? (scrubLane && !drag.startedCompact ? 1 - edgeCompactness : 0))
+      const gain = drag.precise ? 0.16 : blend(1, 0.16, dragPrecision ?? (compactControls && !drag.startedCompact ? 1 - edgeCompactness : 0))
       const requested = scrub.progress + dy * gain * stretchGain / scrub.travel
       scrub.progress = clamp(requested, 0, 1)
       const overflow = (requested - scrub.progress) * scrub.travel * 3
@@ -694,7 +695,7 @@ export function AdaptiveCrown({
         input.current?.focus({ preventScroll: true })
       }
       const growAtEdge = !cancel && next === 0 && drag.startPosition === 0 && drag.startedCompact && fraction.current >= edgeGrowthStart
-      if (scrubLane && next === 0 && drag.startPosition === 0) {
+      if (compactControls && next === 0 && drag.startPosition === 0) {
         const pull = drag.startX - event.clientX
         const opens = !cancel && settings.compactPull && pull >= swipeCommit
         const tucks = !cancel && settings.compactSwipe && pull <= -swipeCommit
@@ -704,18 +705,18 @@ export function AdaptiveCrown({
         writeReveal(drag.startReveal)
       } else {
         land(next, cancel ? drag.startReveal : next)
-        if (!scrubLane && growAtEdge) setEdgeSize('medium')
+        if (!compactControls && growAtEdge) setEdgeSize('medium')
       }
     } else if (drag.edgeMotion) {
       setEdgePrecision(null)
-      const holdFineSize = scrubLane && !cancel && drag.edgeMotion.precision >= mindHubPrecision.latchThreshold
+      const holdFineSize = compactControls && !cancel && drag.edgeMotion.precision >= compactDragMotion.latchThreshold
       if (holdFineSize) resizeEdge('full')
       else {
         animateSize(edgeReleaseTransition)
         if (settings.compactIdle) setEdgeSize('compact')
       }
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
-      if (!scrubLane || drag.startPosition !== 0 || settings.compactTap) activate()
+      if (!compactControls || drag.startPosition !== 0 || settings.compactTap) activate()
     }
     const returnTo = heldReturn.current
     if (returnTo !== null) {
@@ -733,7 +734,7 @@ export function AdaptiveCrown({
       case 'ArrowRight':
         clearHoldReturn()
         if (event.key === 'ArrowRight' && position === 0) {
-          if (scrubLane) resizeEdge('compact')
+          if (compactControls) resizeEdge('compact')
           else activate()
           break
         }
@@ -818,12 +819,12 @@ export function AdaptiveCrown({
       data-crown-size={edgePrecision !== null ? (edgePrecision < 0.1 ? 'compact' : edgePrecision < 0.85 ? 'medium' : 'full') : position === 0 ? edgeSize : 'full'} data-edge-pull-ready={edgePullReady} data-boundary={boundary} data-rubber-return={rubberReturning}
       data-height-scale={crownStretch.toFixed(2)} data-closeup={closeBlend > 0.12} data-detail-level={detailLevel} data-dial-zoom={settings.dialZoom.toFixed(2)}
       data-phase={phase} data-position={positionName[position].toLowerCase()} data-reveal={Math.round(reveal * 100)} data-angle={theta.toFixed(1)}>
-      <p className="sr-only" id={help}>Slide up or down to scroll. {scrubLane ? <>
+      <p className="sr-only" id={help}>Slide up or down to scroll. {compactControls ? <>
         {settings.compactTap && 'Tap the edge Crown to change its size. '}
         {settings.compactPull && 'Pull slightly left to hold the Crown open for fine scrolling. '}
         {settings.compactSwipe && 'Swipe right to tuck it away. '}
         Press Enter on the edge Crown to change its size.{' '}
-      </> : 'Tap the edge Crown to tuck it away. '}{(!scrubLane || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
+      </> : 'Tap the edge Crown to tuck it away. '}{(!compactControls || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then neighboring dials. Tap or press Enter on the labeled dial to open or close the expanded view. {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : compact ? 'Compact Crown' : `${positionName[position]} position${position === 1 && candidate !== null && items[candidate] ? `: ${items[candidate].label}` : ''}`}</span>
       <div className="dial-track" aria-hidden="true" />
