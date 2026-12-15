@@ -8,7 +8,7 @@ import {
   Layers3, List, Maximize, Minimize, Moon, RotateCcw, Save, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
-import { checkpoints, historyGroups, historyTabs, projects, resolveHistoryTab } from './content'
+import { checkpoints, historyGroups, historyTabs, projects, resolveGuide, resolveHistoryTab } from './content'
 import type { HistoryTab } from './content'
 import { defaultSettings, maxDialZoom, maxPrecisionHeight } from './crownConfig'
 import type { CrownItem, CrownSettings, Material } from './crownConfig'
@@ -347,14 +347,15 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   useEffect(() => {
     const sync = () => {
       const params = new URLSearchParams(window.location.search)
-      const requestedGuide = params.get('guide') === '1'
+      const requestedHistory = resolveHistoryTab(params.get('history'), params.get('tab'))
+      const requestedGuide = resolveGuide(params.get('guide'), requestedHistory)
       const full = requestedGuide || params.get('test') === 'fullscreen'
       setFullScreen(full)
       guideActive.current = requestedGuide
       setGuide(guideActive.current)
       if (!full) setTuningOpen(false)
-      historyActive.current = resolveHistoryTab(params.get('history'), params.get('tab'))
-      setHistoryTab(historyActive.current)
+      historyActive.current = requestedHistory
+      setHistoryTab(requestedHistory)
     }
     sync()
     window.addEventListener('popstate', sync)
@@ -372,7 +373,10 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   function selectHistoryTab(next: HistoryTab | null) {
     const url = new URL(window.location.href)
     if (next) url.searchParams.set('history', '1')
-    else url.searchParams.delete('history')
+    else {
+      url.searchParams.delete('history')
+      url.searchParams.set('guide', '0')
+    }
     if (next === 'airpods-listening') url.searchParams.set('tab', next)
     else url.searchParams.delete('tab')
     window.history.replaceState(null, '', url)
@@ -385,7 +389,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (next) url.searchParams.set('test', 'fullscreen')
     else {
       url.searchParams.delete('test')
-      url.searchParams.delete('guide')
+      url.searchParams.set('guide', '0')
       guideActive.current = false
       setGuide(false)
       setTuningOpen(false)
@@ -401,7 +405,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (next) {
       url.searchParams.set('guide', '1')
       setFullScreen(true)
-    } else url.searchParams.delete('guide')
+    } else url.searchParams.set('guide', '0')
     window.history.replaceState(null, '', url)
     guideActive.current = next
     setGuide(next)
@@ -417,9 +421,11 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (id !== 'portfolio' && id !== 'history') return
     const url = new URL(window.location.href)
     const nextHistory = id === 'history' ? historyTab ?? 'iphone-product' : null
-    url.searchParams.delete('guide')
-    if (nextHistory) url.searchParams.set('history', '1')
-    else {
+    if (nextHistory) {
+      url.searchParams.delete('guide')
+      url.searchParams.set('history', '1')
+    } else {
+      url.searchParams.set('guide', '0')
       url.searchParams.delete('history')
       url.searchParams.delete('tab')
     }

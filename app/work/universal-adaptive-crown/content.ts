@@ -57,3 +57,7 @@ export function resolveHistoryTab(history: string | null | undefined, tab: strin
   if (history !== '1') return null
   return tab === 'airpods-listening' ? tab : 'iphone-product'
 }
+
+export function resolveGuide(guide: string | null | undefined, historyTab: HistoryTab | null) {
+  return guide === '1' || (guide !== '0' && historyTab === null)
+}
