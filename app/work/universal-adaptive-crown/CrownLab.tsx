@@ -85,6 +85,13 @@ const guideCheckpoints: CrownItem[] = guideGroups.map(({ label, fields }) => ({
   progress: guideFields.indexOf(fields[0]) / (guideFields.length - 1),
 }))
 
+const guideDetailMarks: CrownItem[] = guideGroups.flatMap(({ label, fields }) => [
+  { id: `category-${label}`, label, kind: 'Section' as const },
+  ...fields.map(({ key, label }) => ({ id: key, label, kind: 'Note' as const })),
+]).map((item, index, marks) => ({ ...item, progress: index / (marks.length - 1) }))
+
+const guideSubsections = guideDetailMarks.filter(item => item.kind === 'Note')
+
 const crownViews = [
   { id: 'portfolio', label: 'Portfolio', kind: 'Section', progress: 0 },
   { id: 'history', label: 'Browsing History', kind: 'Topic', progress: 0.5 },
@@ -129,8 +136,9 @@ function GuideControl({ field, settings, change, description }: {
     return <label className="select-label"><span className="sr-only">{field.label}</span>
       <select aria-describedby={description}
       value={settings[key]} onChange={event => change({ ...settings, [key]: event.target.value })}>
-      {Object.entries(options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+        {Object.entries(options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
       </select>
+      {key === 'material' && <span className="finish-swatch" data-material={settings.material} aria-hidden="true" />}
     </label>
   }
   return <label className="switch-label">
@@ -641,7 +649,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                     const description = `guide-${field.key}-description`
                     return <section className="portfolio-section guide-step" key={field.key} ref={sectionRef(field.key)} aria-labelledby={heading}>
                       <div className="guide-card">
-                        {index === 0 && <p className="guide-instructions">Scroll or slide the Crown to move through the settings.</p>}
+                        {index === 0 && <p className="guide-instructions">Scroll to try settings. Pull the Crown left and turn it to choose a category. Tap the dial to turn through individual settings.</p>}
                         <h3 id={heading}>{field.label}</h3>
                         <p id={description}>{tuningExplanations[field.key]}</p>
                         <div className="guide-control">
@@ -677,20 +685,14 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
               </div>
               <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls
                 browseViews={{ items: crownViews, currentId: guide ? 'guide' : historyTab ? 'history' : 'portfolio', onSelect: selectBrowseView }}
+                sectionDetail={guide ? { marks: guideDetailMarks, items: guideSubsections, selectedId: active } : undefined}
                 items={dialItems} selectedId={selectedDial} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
                 reducedMotion={reduced} fullScreen={fullScreen} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
                 onHeightChange={precisionHeight => setSettings(value => ({ ...value, precisionHeight }))}
                 onZoom={dialZoom => setSettings(value => ({ ...value, dialZoom }))} />
-              {guide ? <label className="history-tab guide-jump">
-                <span className="sr-only">Jump to a Crown parameter</span>
-                <select value={active} onChange={event => select(event.target.value)}>
-                  {guideGroups.map(group => <optgroup label={group.label} key={group.label}>
-                    {group.fields.map(field => <option key={field.key} value={field.key}>{field.label}</option>)}
-                  </optgroup>)}
-                </select>
-              </label> : historyTab && <label className="history-tab">
+              {!guide && historyTab && <label className="history-tab">
                 <span className="sr-only">Current sample tab</span>
                 <select value={historyTab} onChange={event => selectHistoryTab(event.target.value as HistoryTab)}>
                   {historyTabs.map(tab => <option key={tab} value={tab}>{historyGroups[tab].label}</option>)}
