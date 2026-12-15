@@ -374,11 +374,6 @@
   justify-content: flex-end;
 }
 
-.crown-lab .guide-jump {
-  max-width: min(52%, 260px);
-}
-
-.crown-lab .guide-jump select,
 .crown-lab .guide-control select {
   font-size: 16px;
 }
@@ -437,4 +432,27 @@
 
 @media (max-width: 370px) {
   .crown-lab .guide-toggle svg { display: none; }
+}
+
+/* Keep the explanation and control reachable alongside the open Guide dial. */
+.crown-lab[data-guide=true] .stage-surface:has([data-section-navigation=true]) .stage {
+  isolation: auto;
+}
+
+.crown-lab[data-guide=true] .stage-surface:has([data-section-navigation=true]) .portfolio-scroll {
+  right: 38%;
+  z-index: 5;
+}
+
+.crown-lab[data-guide=true] .stage-surface:has([data-section-navigation=true]) .guide-step {
+  padding-inline: clamp(12px, 4vw, 64px) 4px;
+}
+
+.crown-lab[data-guide=true] .stage-surface:has([data-section-navigation=true]) .stage-meter {
+  visibility: hidden;
+}
+
+.crown-lab .guide-control .select-label select {
+  min-width: 0;
+  flex: 1;
 }
