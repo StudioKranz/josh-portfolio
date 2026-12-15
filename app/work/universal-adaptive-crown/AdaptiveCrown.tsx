@@ -948,10 +948,10 @@ export function AdaptiveCrown({
       {sectionNavigation && <div className="dial-section-controls" role="group" aria-label="Crown section navigation">
         <button type="button" aria-label={expandedDetail ? 'Previous setting' : 'Previous category'}
           disabled={sectionIndex === 0} onClick={() => selectSection(sectionIndex - 1)}><ChevronUp size={17} /></button>
-        <button type="button" className="dial-section-level" aria-pressed={expandedDetail}
-          aria-label={`${expandedDetail ? 'Setting' : 'Category'} ${sectionItems[sectionIndex]?.label}. Show individual settings`} onClick={activate}>
+        <button type="button" className="dial-section-level" aria-pressed={expandedDetail} onClick={activate}>
           <span>{expandedDetail ? 'Setting' : 'Category'}</span>
           <strong>{sectionItems[sectionIndex]?.label}</strong>
+          <span className="sr-only">Show individual settings</span>
         </button>
         <button type="button" aria-label={expandedDetail ? 'Next setting' : 'Next category'}
           disabled={sectionIndex === sectionItems.length - 1} onClick={() => selectSection(sectionIndex + 1)}><ChevronDown size={17} /></button>
