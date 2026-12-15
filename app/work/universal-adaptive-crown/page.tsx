@@ -23,5 +23,7 @@ function firstValue(value: SearchParams[string]) {
 
 export default function UniversalAdaptiveCrownPage({ searchParams }: { searchParams: SearchParams }) {
   const historyTab = resolveHistoryTab(firstValue(searchParams.history), firstValue(searchParams.tab));
-  return <CrownLab initialHistoryTab={historyTab} initialFullScreen={firstValue(searchParams.test) === 'fullscreen'} />;
+  const guide = firstValue(searchParams.guide) === '1';
+  return <CrownLab initialHistoryTab={historyTab} initialGuide={guide}
+    initialFullScreen={guide || firstValue(searchParams.test) === 'fullscreen'} />;
 }

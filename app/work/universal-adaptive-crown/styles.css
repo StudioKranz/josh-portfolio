@@ -359,3 +359,82 @@
   border-color: var(--light-border);
   box-shadow: 0 14px 40px #3724543b;
 }
+
+.crown-lab .guide-toggle[aria-pressed=true] {
+  border-color: var(--violet);
+}
+
+.crown-lab .stage-surface:has(.adaptive-crown[data-bank-open=true]) > :is(.stage, .history-tab, .history-toggle),
+.crown-lab[data-fullscreen=true] .experiment:has(.adaptive-crown[data-bank-open=true]) > .experiment-heading {
+  visibility: hidden;
+}
+
+.crown-lab .guide-stage-label {
+  left: auto;
+  justify-content: flex-end;
+}
+
+.crown-lab .guide-jump {
+  max-width: min(52%, 260px);
+}
+
+.crown-lab .guide-jump select,
+.crown-lab .guide-control select {
+  font-size: 16px;
+}
+
+.crown-lab .guide-step {
+  padding-inline: clamp(14px, 6vw, 88px) clamp(12px, 4vw, 36px);
+}
+
+.crown-lab .guide-card {
+  width: min(100%, 540px);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: clamp(16px, 4vw, 32px);
+}
+
+.crown-lab .guide-step h3 {
+  font-size: clamp(26px, 5vw, 48px);
+  line-height: 1.03;
+  letter-spacing: -.045em;
+}
+
+.crown-lab .guide-step p {
+  max-width: 43ch;
+  margin-top: 12px;
+  font-size: clamp(14px, 2vw, 17px);
+}
+
+.crown-lab .guide-step .guide-instructions {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.crown-lab .guide-control {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+}
+
+.crown-lab .guide-control :is(.switch-label, .select-label) select,
+.crown-lab .guide-control .switch-label,
+.crown-lab .guide-control .range input {
+  min-height: 44px;
+}
+
+.crown-lab .guide-control .switch-label,
+.crown-lab .guide-control .range output {
+  font-size: 14px;
+}
+
+.crown-lab .guide-control .switch-label input {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 370px) {
+  .crown-lab .guide-toggle svg { display: none; }
+}
