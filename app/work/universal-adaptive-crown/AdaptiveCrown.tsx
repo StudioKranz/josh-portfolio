@@ -24,8 +24,14 @@ const positionFor = (value: number): Position => value < edgeSnapLimit ? 0 : val
 const positionName = { 0: 'Edge', 0.5: 'Labeled', 1: 'Browse' }
 const edgeResistance = 50
 const middleResistance = 1.85
+const middleDetent = 0.055
+const dialTapSlop = 11
 
-function elasticReveal(raw: number) {
+function elasticReveal(raw: number, reducedMotion: boolean) {
+  // The same flat spot holds the labeled dial from either direction.
+  const offset = raw - 0.5
+  raw = 0.5 + Math.sign(offset) * Math.max(0, Math.abs(offset) - middleDetent) / (1 - 2 * middleDetent)
+  if (reducedMotion) return raw
   const stops = [0, 0.5, 1]
   const next = stops.findIndex(stop => raw <= stop)
   if (next === 0) return 0
@@ -118,6 +124,7 @@ type Props = {
     selectedId: string
   }
   compactControls?: boolean
+  showModeLabel?: boolean
   scrubLane?: boolean
   threadMarks?: readonly CrownItem[]
   items: readonly CrownItem[]
@@ -140,7 +147,7 @@ type Props = {
 }
 
 export function AdaptiveCrown({
-  items, threadMarks, browseViews, sectionDetail, compactControls = false, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
+  items, threadMarks, browseViews, sectionDetail, compactControls = false, showModeLabel = false, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
   reducedMotion = false, fullScreen = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
@@ -597,7 +604,8 @@ export function AdaptiveCrown({
     const y = Math.abs(totalY)
 
     if (drag.axis === 'pending') {
-      if (Math.hypot(x, y) < settings.threshold) return
+      const threshold = drag.startPosition === 0.5 ? Math.max(settings.threshold, dialTapSlop) : settings.threshold
+      if (Math.hypot(x, y) < threshold) return
       if (x < y * settings.axisBias && y < x * settings.axisBias && Math.max(x, y) < settings.threshold * 2.5) return
       clearTimeout(timers.current.hold)
       if (drag.startPosition === 1 && x >= y && totalX > 0) {
@@ -679,7 +687,7 @@ export function AdaptiveCrown({
         ? Math.max(0, regularPull - (reducedMotion ? swipeCommit : swipeCommit * 0.24))
         : regularPull
       const raw = drag.startReveal + revealPull / travel
-      writeReveal(reducedMotion ? raw : elasticReveal(raw))
+      writeReveal(elasticReveal(raw, reducedMotion))
     } else if (drag.axis === 'scroll' && sectionNavigation) {
       const turn = drag.sectionTurn ??= { from: sectionIndex, index: sectionIndex }
       const index = clamp(turn.from + Math.round(-totalY / sectionStep), 0, sectionItems.length - 1)
@@ -870,6 +878,10 @@ export function AdaptiveCrown({
     threadMarks?.reduce<string | undefined>((id, mark) =>
       mark.progress <= scrollProgress + 0.001 ? mark.id : id, undefined) ?? displayItem?.id
   const marks = expandedDetail ? sectionDetail?.marks ?? threadMarks ?? items.map(item => ({ ...item, progress: getItemProgress(item.id) })) : []
+  const modeLabel = position === 1 ? (browseViews ? 'View Switcher' : 'Thread Switcher')
+    : position === 0.5 ? (expandedDetail ? 'Detail Dial' : 'Labeled Dial')
+      : compact ? 'Compact Scroll' : 'Fine Scroll'
+  const previewLabel = position === 1 && candidate !== null ? bankItems[candidate]?.label : undefined
 
   return (
     <div className="adaptive-crown" style={dialStyle} data-material={settings.material}
@@ -884,7 +896,11 @@ export function AdaptiveCrown({
         Press Enter on the edge Crown to change its size.{' '}
       </> : 'Tap the edge Crown to tuck it away. '}{(!compactControls || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then {browseViews ? 'switch views' : 'browse neighboring dials'}. {sectionDetail ? 'In the labeled view, turn the dial or press Up or Down to choose a category. Tap or press Enter to show its settings and turn again to choose one. ' : 'Tap or press Enter on the labeled dial to open or close the expanded view. '} {settings.pinchHeight && 'Spread two fingers vertically on the non-compact Crown for finer scrolling. '}In the expanded view, use plus and minus for finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
-      <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : compact ? 'Compact Crown' : `${positionName[position]} position${position === 1 && candidate !== null && bankItems[candidate] ? `: ${bankItems[candidate].label}` : ''}`}</span>
+      <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : [modeLabel, previewLabel].filter(Boolean).join(' · ')}</span>
+      {showModeLabel && position !== 1 && <div className="crown-mode-label" aria-hidden="true">
+        <strong>{modeLabel}</strong>
+        {position === 0.5 && !sectionDetail && <span>{expandedDetail ? 'Tap to close details' : 'Tap for details'}</span>}
+      </div>}
       <div className="dial-track" aria-hidden="true" />
       <div className="dial-dock" aria-hidden="true" />
       <span className="dial-handle" aria-hidden="true"><ChevronLeft size={12} /></span>
@@ -949,9 +965,9 @@ export function AdaptiveCrown({
         <button type="button" aria-label={expandedDetail ? 'Previous setting' : 'Previous category'}
           disabled={sectionIndex === 0} onClick={() => selectSection(sectionIndex - 1)}><ChevronUp size={17} /></button>
         <button type="button" className="dial-section-level" aria-pressed={expandedDetail} onClick={activate}>
-          <span>{expandedDetail ? 'Setting' : 'Category'}</span>
+          <span>{expandedDetail ? 'Tap for categories' : 'Tap for details'}</span>
           <strong>{sectionItems[sectionIndex]?.label}</strong>
-          <span className="sr-only">Show individual settings</span>
+          <span className="sr-only">{expandedDetail ? 'Show categories' : 'Show individual settings'}</span>
         </button>
         <button type="button" aria-label={expandedDetail ? 'Next setting' : 'Next category'}
           disabled={sectionIndex === sectionItems.length - 1} onClick={() => selectSection(sectionIndex + 1)}><ChevronDown size={17} /></button>
@@ -981,7 +997,11 @@ export function AdaptiveCrown({
           }}
           onFocus={clearHoldReturn}
           onKeyDown={event => { if (event.key === 'Escape') backToLabels() }}>
-          <header><span>{browseViews ? "Tap a view or drag it right" : "Tap for detail or drag right"}</span><button type="button" disabled={!showBank} aria-label="Back to labeled crown" onClick={backToLabels}><ChevronRight size={17} /></button></header>
+          <header>
+            <strong className="dial-bank-title">{modeLabel}</strong>
+            <span>{browseViews ? 'Tap a view or drag it right' : 'Tap for detail or drag right'}</span>
+            <button type="button" disabled={!showBank} aria-label="Back to Labeled Dial" onClick={backToLabels}><ChevronRight size={17} /></button>
+          </header>
           <div className="dial-bank-items">
             {bankItems.map((item, index) => (
               <button key={item.id} type="button" disabled={!showBank && index !== liftedIndex} aria-current={index === bankIndex ? (browseViews ? 'page' : 'location') : undefined}
