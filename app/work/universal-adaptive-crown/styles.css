@@ -452,6 +452,11 @@
   visibility: hidden;
 }
 
+.crown-lab[data-guide=true] .stage-surface:has([data-section-navigation=true]) .guide-stage-label {
+  left: max(14px, env(safe-area-inset-left));
+  right: auto;
+}
+
 .crown-lab .guide-control .select-label select {
   min-width: 0;
   flex: 1;

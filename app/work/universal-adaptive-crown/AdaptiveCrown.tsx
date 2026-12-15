@@ -353,7 +353,8 @@ export function AdaptiveCrown({
   const fullHit = Math.max(44, fullSize + 10)
   const edgeSpin = scrollOffset === undefined ? scrollProgress * 1080 : scrollOffset * 0.82
   const detailProgress = sectionNavigation ? sectionItems[sectionIndex]?.progress ?? 0 : scrollProgress
-  const targetSpin = -detailProgress * markTravel
+  // Keep the selected setting above its in-page control when the Guide is open.
+  const targetSpin = (sectionNavigation ? 38 : 0) - detailProgress * markTravel
   const spin = expandedDetail ? blend(edgeSpin % 360, targetSpin, closeBlend) : edgeSpin
   const edgeFaded = position === 0 && phase === 'rest' && edgeIdle && !hovering
   const isIdle = position === 0 ? edgeFaded : phase === 'rest'
