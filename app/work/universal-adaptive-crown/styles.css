@@ -364,6 +364,11 @@
   border-color: var(--violet);
 }
 
+.crown-lab .stage-surface:has(.adaptive-crown[data-bank-open=true]) > :is(.stage, .history-tab, .history-toggle),
+.crown-lab[data-fullscreen=true] .experiment:has(.adaptive-crown[data-bank-open=true]) > .experiment-heading {
+  visibility: hidden;
+}
+
 .crown-lab .guide-stage-label {
   left: auto;
   justify-content: flex-end;

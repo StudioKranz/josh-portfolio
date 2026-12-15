@@ -438,3 +438,17 @@
   background: var(--light-selected);
   border-color: #8671a4;
 }
+
+/* The live dial sits behind its tile. Leave that tile transparent in both themes. */
+.crown-lab .dial-bank-items button[data-wheel-slot=true],
+.crown-lab[data-theme=light] .dial-bank-items button[data-wheel-slot=true] {
+  background: transparent;
+}
+
+.crown-lab .dial-bank-items button[aria-current=page] {
+  border: 2px solid var(--violet);
+}
+
+.crown-lab .adaptive-crown[data-bank-open=true] .dial-hit {
+  pointer-events: none;
+}

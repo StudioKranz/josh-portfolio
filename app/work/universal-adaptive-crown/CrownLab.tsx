@@ -85,6 +85,12 @@ const guideCheckpoints: CrownItem[] = guideGroups.map(({ label, fields }) => ({
   progress: guideFields.indexOf(fields[0]) / (guideFields.length - 1),
 }))
 
+const crownViews = [
+  { id: 'portfolio', label: 'Portfolio', kind: 'Section', progress: 0 },
+  { id: 'history', label: 'Browsing History', kind: 'Topic', progress: 0.5 },
+  { id: 'guide', label: 'Tuning Guide', kind: 'Note', progress: 1 },
+] as const satisfies readonly CrownItem[]
+
 function TuningSlider({ field, value, change, disabled = false, hideLabel = false, describedBy }: {
   field: Slider
   value: number
@@ -295,6 +301,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   const selectedDial = guide ? guideCategory?.fields[0].key ?? guideCheckpoints[0].id : active
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
+  const focusAfterViewChange = useRef(false)
   const sections = useRef(new Map<string, HTMLElement>())
   const remainder = useRef(0)
   const touchScrollFrame = useRef(0)
@@ -348,6 +355,10 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
 
   useEffect(() => {
     jumpTo(0)
+    if (focusAfterViewChange.current) {
+      focusAfterViewChange.current = false
+      stage.current?.parentElement?.querySelector<HTMLButtonElement>('.dial-hit')?.focus({ preventScroll: true })
+    }
   }, [guide, historyTab])
 
   function selectHistoryTab(next: HistoryTab | null) {
@@ -386,6 +397,30 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     window.history.replaceState(null, '', url)
     guideActive.current = next
     setGuide(next)
+    setTuningOpen(false)
+  }
+
+  function selectBrowseView(id: string) {
+    if (id === 'guide') {
+      focusAfterViewChange.current = true
+      toggleGuide()
+      return
+    }
+    if (id !== 'portfolio' && id !== 'history') return
+    const url = new URL(window.location.href)
+    const nextHistory = id === 'history' ? historyTab ?? 'iphone-product' : null
+    url.searchParams.delete('guide')
+    if (nextHistory) url.searchParams.set('history', '1')
+    else {
+      url.searchParams.delete('history')
+      url.searchParams.delete('tab')
+    }
+    window.history.replaceState(null, '', url)
+    focusAfterViewChange.current = true
+    guideActive.current = false
+    historyActive.current = nextHistory
+    setGuide(false)
+    setHistoryTab(nextHistory)
     setTuningOpen(false)
   }
 
@@ -640,7 +675,8 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls={guide || Boolean(historyTab)}
+              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls
+                browseViews={{ items: crownViews, currentId: guide ? 'guide' : historyTab ? 'history' : 'portfolio', onSelect: selectBrowseView }}
                 items={dialItems} selectedId={selectedDial} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
                 context={active === 'notes' || active === 'process' ? 'discussion' : nativeScroll ? 'reading' : 'idle'}
@@ -680,7 +716,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
             </div>
           </section>
         </div>
-        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen} showCompactGestures={guide || Boolean(historyTab)}
+        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen} showCompactGestures
           dismiss={fullScreen ? closeTuning : undefined} />
       </div>
       <footer className="page-footer"><span>Studio Kranz Interaction Lab</span><span><Circle size={8} /> Standalone prototype · 07 Dec 2026 proposal</span></footer>
