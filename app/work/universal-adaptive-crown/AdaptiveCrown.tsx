@@ -949,7 +949,7 @@ export function AdaptiveCrown({
         <button type="button" aria-label={expandedDetail ? 'Previous setting' : 'Previous category'}
           disabled={sectionIndex === 0} onClick={() => selectSection(sectionIndex - 1)}><ChevronUp size={17} /></button>
         <button type="button" className="dial-section-level" aria-pressed={expandedDetail}
-          aria-label="Show individual settings" onClick={activate}>
+          aria-label={`${expandedDetail ? 'Setting' : 'Category'} ${sectionItems[sectionIndex]?.label}. Show individual settings`} onClick={activate}>
           <span>{expandedDetail ? 'Setting' : 'Category'}</span>
           <strong>{sectionItems[sectionIndex]?.label}</strong>
         </button>
