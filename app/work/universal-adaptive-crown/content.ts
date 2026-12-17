@@ -7,11 +7,11 @@ export const projects = [
 ] as const
 
 export const checkpoints: readonly CrownItem[] = [
-  { id: 'overview', label: 'Selected work', kind: 'Section', progress: 0, details: ['Introduction', 'Project index', 'Archive'] },
-  { id: 'monolith', label: 'Monolith', kind: 'Project', progress: 0.2, details: ['Material', 'Brutalism', 'Contact sheet'] },
-  { id: 'signal', label: 'Signal Field', kind: 'Project', progress: 0.42, details: ['Interference', 'Resonance', 'Installation'] },
-  { id: 'form', label: 'Form Study 03', kind: 'Project', progress: 0.64, details: ['Proportions', 'Controls', 'Finish'] },
-  { id: 'process', label: 'Studio process', kind: 'Topic', progress: 0.83, details: ['Drafts', 'Testing', 'Iteration'] },
+  { id: 'overview', label: 'Selected work', kind: 'Section', progress: 0, details: ['Introduction', 'Project index', 'Archive'], subdetails: { Introduction: ['Studio focus', 'Selected work'], 'Project index': ['Art direction', 'Industrial design'] } },
+  { id: 'monolith', label: 'Monolith', kind: 'Project', progress: 0.2, details: ['Material', 'Brutalism', 'Contact sheet'], subdetails: { Material: ['Surface texture', 'Reflections'], Brutalism: ['Mass', 'Negative space'] } },
+  { id: 'signal', label: 'Signal Field', kind: 'Project', progress: 0.42, details: ['Interference', 'Resonance', 'Installation'], subdetails: { Interference: ['Overlapping waves', 'Phase shifts'], Resonance: ['Peaks', 'Decay'] } },
+  { id: 'form', label: 'Form Study 03', kind: 'Project', progress: 0.64, details: ['Proportions', 'Controls', 'Finish'], subdetails: { Proportions: ['Profile', 'Edge radius'], Controls: ['Travel', 'Grip'] } },
+  { id: 'process', label: 'Studio process', kind: 'Topic', progress: 0.83, details: ['Drafts', 'Testing', 'Iteration'], subdetails: { Testing: ['Touch', 'Pointer'], Iteration: ['Geometry', 'Motion'] } },
   { id: 'notes', label: 'Review notes', kind: 'Note', progress: 1 },
 ]
 
@@ -29,6 +29,30 @@ const sampleVisits = [
   { id: 'iphone-notes', label: 'iPhone research notes', daysAgo: 10, topics: ['iphone', 'research'], summary: 'Earlier reading notes on the same device.', details: [] },
 ]
 
+// Sample headings used as the detail dial moves from a visit to its topics and finer notes.
+const historySubdetails: Record<string, Record<string, readonly string[]>> = {
+  'iphone-product': {
+    Camera: ['Focal lengths', 'Portrait mode'],
+    Display: ['Panel brightness', 'Refresh rate'],
+    Specifications: ['Chipset', 'Dimensions'],
+  },
+  'iphone-review': {
+    'Low light': ['Shadow detail', 'Highlight roll-off'],
+    'Lens tests': ['Main lens', 'Telephoto lens'],
+    Video: ['Stabilization', 'Motion blur'],
+  },
+  'iphone-comparison': {
+    Display: ['Screen sizes', 'Peak brightness'],
+    Battery: ['Playback time', 'Charging'],
+    Storage: ['Base capacity', 'Upgrade options'],
+  },
+  'iphone-repair': { Parts: ['Tools', 'Adhesives'], Battery: ['Removal', 'Calibration'], Display: ['Connectors', 'Resealing'] },
+  'iphone-photos': { Lighting: ['Window light', 'Fill'], Lenses: ['Perspective', 'Working distance'], Editing: ['Contrast', 'Skin tones'] },
+  'headphone-fit': { 'Cup shape': ['Clearance', 'Seal'], Clamp: ['Pressure', 'Long sessions'], Padding: ['Foam', 'Fabric'] },
+  'headphone-noise': { Train: ['Low rumble', 'Announcements'], Room: ['Ventilation', 'Speech'], Transparency: ['Voices', 'Wind'] },
+  'headphone-controls': { Volume: ['Reach', 'Sensitivity'], Detents: ['Spacing', 'Resistance'], Grip: ['Texture', 'Finger clearance'] },
+}
+
 export const historyTabs = ['iphone-product', 'airpods-listening'] as const
 export type HistoryTab = typeof historyTabs[number]
 
@@ -44,6 +68,7 @@ function groupHistory(tab: HistoryTab) {
     kind: index === 0 ? 'Section' : 'Topic',
     progress: index / Math.max(1, visits.length - 1),
     details: visit.details,
+    subdetails: historySubdetails[visit.id],
   }))
   return { label: current.label, topic, visits, checkpoints }
 }
@@ -56,4 +81,8 @@ export const historyGroups = {
 export function resolveHistoryTab(history: string | null | undefined, tab: string | null | undefined): HistoryTab | null {
   if (history !== '1') return null
   return tab === 'airpods-listening' ? tab : 'iphone-product'
+}
+
+export function resolveGuide(guide: string | null | undefined, historyTab: HistoryTab | null) {
+  return guide === '1' || (guide !== '0' && historyTab === null)
 }

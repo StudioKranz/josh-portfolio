@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CrownLab from "./CrownLab";
-import { resolveHistoryTab } from "./content";
+import { resolveGuide, resolveHistoryTab } from "./content";
 
 export const metadata: Metadata = {
   title: "Universal Adaptive Crown — Josh Rosenkranz",
@@ -23,7 +23,7 @@ function firstValue(value: SearchParams[string]) {
 
 export default function UniversalAdaptiveCrownPage({ searchParams }: { searchParams: SearchParams }) {
   const historyTab = resolveHistoryTab(firstValue(searchParams.history), firstValue(searchParams.tab));
-  const guide = firstValue(searchParams.guide) === '1';
+  const guide = resolveGuide(firstValue(searchParams.guide), historyTab);
   return <CrownLab initialHistoryTab={historyTab} initialGuide={guide}
     initialFullScreen={guide || firstValue(searchParams.test) === 'fullscreen'} />;
 }

@@ -8,7 +8,7 @@ import {
   Layers3, List, Maximize, Minimize, Moon, RotateCcw, Save, SlidersHorizontal, Sun, X,
 } from 'lucide-react'
 import { AdaptiveCrown } from './AdaptiveCrown'
-import { checkpoints, historyGroups, historyTabs, projects, resolveHistoryTab } from './content'
+import { checkpoints, historyGroups, historyTabs, projects, resolveGuide, resolveHistoryTab } from './content'
 import type { HistoryTab } from './content'
 import { defaultSettings, maxDialZoom, maxPrecisionHeight } from './crownConfig'
 import type { CrownItem, CrownSettings, Material } from './crownConfig'
@@ -79,15 +79,27 @@ const guideGroups: { label: typeof tabs[number]; fields: GuideField[] }[] = [
   { label: 'Clutch', fields: [{ key: 'clutch', label: 'Clutch mode' }, ...clutch] },
 ]
 
-const guideFields = guideGroups.flatMap(group => group.fields)
+const guideFields = guideGroups.flatMap(({ label, fields }) =>
+  fields.map(field => ({ ...field, category: label })))
 const guideCheckpoints: CrownItem[] = guideGroups.map(({ label, fields }) => ({
   id: fields[0].key, label, kind: 'Section',
-  progress: guideFields.indexOf(fields[0]) / (guideFields.length - 1),
+  progress: guideFields.findIndex(field => field.key === fields[0].key) / (guideFields.length - 1),
 }))
 
 const guideDetailMarks: CrownItem[] = guideGroups.flatMap(({ label, fields }) => [
   { id: `category-${label}`, label, kind: 'Section' as const },
-  ...fields.map(({ key, label }) => ({ id: key, label, kind: 'Note' as const })),
+  ...fields.map(field => {
+    const { key, label } = field
+    const item = { id: key, label, kind: 'Note' as const }
+    if ('min' in field) {
+      const unit = field.unit ?? ''
+      return { ...item, details: [`Default ${defaultSettings[key]}${unit}`, 'Range'],
+        subdetails: { Range: [`Minimum ${field.min}${unit}`, `Maximum ${field.max}${unit}`] } }
+    }
+    if (key === 'material') return { ...item, details: Object.values(materials) }
+    if (key === 'clutch') return { ...item, details: ['Momentary', 'Sustained'] }
+    return { ...item, details: [defaultSettings[key] ? 'On by default' : 'Off by default'] }
+  }),
 ]).map((item, index, marks) => ({ ...item, progress: index / (marks.length - 1) }))
 
 const guideSubsections = guideDetailMarks.filter(item => item.kind === 'Note')
@@ -111,7 +123,10 @@ function TuningSlider({ field, value, change, disabled = false, hideLabel = fals
   const display = step < 1 ? value.toFixed(2) : value
 
   return <label className="range" htmlFor={id}>
-    <span><span className={hideLabel ? 'sr-only' : undefined}>{label}</span><output aria-hidden="true">{display}{unit}</output></span>
+    <span><span className={hideLabel ? 'sr-only' : undefined}>{label}</span>
+      {hideLabel && <span aria-hidden="true">Current value</span>}
+      <output aria-hidden="true">{display}{unit}</output>
+    </span>
     <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled}
       aria-describedby={describedBy} aria-valuetext={`${display}${unit}`}
       style={{ '--range-fill': `${(value - min) / (max - min) * 100}%` } as CSSProperties}
@@ -251,7 +266,7 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
       </>}
       {name === 'Dial' && <>
         {closeup.map(field => slider(field))}
-        <p className="tuning-note">In the expanded view, pinch diagonally or use the zoom buttons to reveal finer marks.</p>
+        <p className="tuning-note">On the Detail Dial, pinch out or use the zoom buttons to reveal finer marks.</p>
       </>}
       {name === 'Motion' && <>
         {showCompactGestures && compactGestures.map(([key, label]) =>
@@ -307,6 +322,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   const dialItems = guide ? guideCheckpoints : historyGroup?.checkpoints ?? checkpoints
   const guideCategory = guideGroups.find(group => group.fields.some(field => field.key === active))
   const selectedDial = guide ? guideCategory?.fields[0].key ?? guideCheckpoints[0].id : active
+  const currentView = crownViews[guide ? 2 : historyTab ? 1 : 0]
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const focusAfterViewChange = useRef(false)
@@ -347,14 +363,15 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   useEffect(() => {
     const sync = () => {
       const params = new URLSearchParams(window.location.search)
-      const requestedGuide = params.get('guide') === '1'
+      const requestedHistory = resolveHistoryTab(params.get('history'), params.get('tab'))
+      const requestedGuide = resolveGuide(params.get('guide'), requestedHistory)
       const full = requestedGuide || params.get('test') === 'fullscreen'
       setFullScreen(full)
       guideActive.current = requestedGuide
       setGuide(guideActive.current)
       if (!full) setTuningOpen(false)
-      historyActive.current = resolveHistoryTab(params.get('history'), params.get('tab'))
-      setHistoryTab(historyActive.current)
+      historyActive.current = requestedHistory
+      setHistoryTab(requestedHistory)
     }
     sync()
     window.addEventListener('popstate', sync)
@@ -372,7 +389,10 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   function selectHistoryTab(next: HistoryTab | null) {
     const url = new URL(window.location.href)
     if (next) url.searchParams.set('history', '1')
-    else url.searchParams.delete('history')
+    else {
+      url.searchParams.delete('history')
+      url.searchParams.set('guide', '0')
+    }
     if (next === 'airpods-listening') url.searchParams.set('tab', next)
     else url.searchParams.delete('tab')
     window.history.replaceState(null, '', url)
@@ -385,7 +405,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (next) url.searchParams.set('test', 'fullscreen')
     else {
       url.searchParams.delete('test')
-      url.searchParams.delete('guide')
+      url.searchParams.set('guide', '0')
       guideActive.current = false
       setGuide(false)
       setTuningOpen(false)
@@ -401,7 +421,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (next) {
       url.searchParams.set('guide', '1')
       setFullScreen(true)
-    } else url.searchParams.delete('guide')
+    } else url.searchParams.set('guide', '0')
     window.history.replaceState(null, '', url)
     guideActive.current = next
     setGuide(next)
@@ -417,9 +437,11 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
     if (id !== 'portfolio' && id !== 'history') return
     const url = new URL(window.location.href)
     const nextHistory = id === 'history' ? historyTab ?? 'iphone-product' : null
-    url.searchParams.delete('guide')
-    if (nextHistory) url.searchParams.set('history', '1')
-    else {
+    if (nextHistory) {
+      url.searchParams.delete('guide')
+      url.searchParams.set('history', '1')
+    } else {
+      url.searchParams.set('guide', '0')
       url.searchParams.delete('history')
       url.searchParams.delete('tab')
     }
@@ -630,7 +652,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 <span className="tuning-toggle-label">Live tuning</span>
                 <span className="tuning-toggle-short">Tuning</span>
               </button>}
-              <button type="button" className="button screen-test guide-toggle" aria-label="Tuning guide"
+              <button type="button" className="button screen-test guide-toggle" aria-label="Tuning Guide"
                 aria-pressed={guide} onClick={toggleGuide}>
                 <BookOpen size={14} aria-hidden="true" /> Guide
               </button>
@@ -640,8 +662,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
               <div className="stage" ref={stage}>
                 <div className="stage-grid" aria-hidden="true" />
                 <div className="orbits" aria-hidden="true"><i /><i /><i /><b /><b /></div>
-                {guide ? <div className="stage-label guide-stage-label"><span>{guideCategory?.label ?? 'Geometry'}</span></div>
-                  : <div className="stage-label" data-history={Boolean(historyGroup)}>{!historyGroup && <span>Portfolio view</span>}<span>{historyGroup ? historyTitle : reduced ? 'Reduced motion' : 'Touch / pointer'}</span></div>}
+                <div className="stage-label" data-history={!guide && Boolean(historyGroup)}>{currentView.label}</div>
                 <div className="portfolio-scroll" aria-label={guide ? 'Crown tuning guide' : historyGroup ? historyTitle : 'Scrollable portfolio content'} role="region" tabIndex={0} ref={viewport} onScroll={scrollState}
                   onTouchStart={trackTouchScroll} onTouchEnd={stopTouchScrollTracking} onTouchCancel={stopTouchScrollTracking}>
                   {guide ? guideFields.map((field, index) => {
@@ -649,12 +670,13 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                     const description = `guide-${field.key}-description`
                     return <section className="portfolio-section guide-step" key={field.key} ref={sectionRef(field.key)} aria-labelledby={heading}>
                       <div className="guide-card">
-                        {index === 0 && <p className="guide-instructions">Scroll to try settings. Pull the Crown left and turn it to choose a category. Tap the dial to turn through individual settings.</p>}
+                        <div className="guide-category">{field.category}</div>
                         <h3 id={heading}>{field.label}</h3>
                         <p id={description}>{tuningExplanations[field.key]}</p>
                         <div className="guide-control">
                           <GuideControl field={field} settings={settings} change={setSettings} description={description} />
                         </div>
+                        {index === 0 && <p className="guide-instructions">Pull left to open the Labeled Dial and turn it to choose a category. Tap for the Detail Dial and turn through individual settings.</p>}
                       </div>
                     </section>
                   }) : historyGroup ? historyGroup.visits.map(visit => <section className="portfolio-section history-section" key={visit.id} ref={sectionRef(visit.id)}>
@@ -683,8 +705,8 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls
-                browseViews={{ items: crownViews, currentId: guide ? 'guide' : historyTab ? 'history' : 'portfolio', onSelect: selectBrowseView }}
+              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls showModeLabel
+                browseViews={{ items: crownViews, currentId: currentView.id, onSelect: selectBrowseView }}
                 sectionDetail={guide ? { marks: guideDetailMarks, items: guideSubsections, selectedId: active } : undefined}
                 items={dialItems} selectedId={selectedDial} settings={settings} width={stageSize.width} height={stageSize.height}
                 dockOffset={stageSize.dockOffset} progress={progress} scrollOffset={scrollOffset}
@@ -699,13 +721,13 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 </select>
               </label>}
               {!guide && <button type="button" className="button history-toggle" aria-pressed={Boolean(historyTab)} onClick={() => selectHistoryTab(historyTab ? null : 'iphone-product')}>
-                {historyTab ? 'Portfolio view' : historyTitle}
+                {historyTab ? crownViews[0].label : crownViews[1].label}
               </button>}
             </div>
             <footer className="gesture-guide" aria-label="Gesture guide">
-              <span><ArrowLeftRight size={15} /> <b>Drag left</b> for labels</span>
+              <span><ArrowLeftRight size={15} /> <b>Drag left</b> for the Labeled Dial</span>
               <span><ArrowDownUp size={15} /> <b>Slide the Crown</b> to navigate</span>
-              <span><Layers2 size={15} /> <b>Pull farther</b> to browse</span>
+              <span><Layers2 size={15} /> <b>Pull farther</b> for the View Switcher</span>
             </footer>
           </section>
           <section className="samples" aria-labelledby="samples-title" hidden={Boolean(historyTab)}>
