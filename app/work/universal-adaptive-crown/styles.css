@@ -469,3 +469,66 @@
   margin-right: auto;
   font-size: 14px;
 }
+
+.crown-lab .guide-preview-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.crown-lab .guide-preview-choice select {
+  font-size: 13px;
+}
+
+.crown-lab[data-fullscreen=true][data-guide=true] .portfolio-scroll {
+  top: max(122px, calc(112px + env(safe-area-inset-top)));
+}
+
+.crown-lab .guide-preview-button {
+  margin-top: 10px;
+  min-height: 36px;
+  padding: 4px 0;
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.crown-lab .guide-preview-button:hover {
+  text-decoration: underline;
+}
+
+.crown-lab .guide-card {
+  transition: border-color 280ms ease, box-shadow 420ms ease-out;
+}
+
+.crown-lab .guide-card[data-adjusted=true] {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
+}
+
+.crown-lab .detail-gesture-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.crown-lab .detail-gesture-options button {
+  min-height: 44px;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.crown-lab .detail-gesture-options button[aria-pressed=true] {
+  border-color: var(--violet);
+  box-shadow: inset 0 0 0 1px var(--violet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crown-lab .guide-card { transition: none; }
+}

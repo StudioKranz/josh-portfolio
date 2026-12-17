@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minus, Plus } from 'lucide-react'
-import type { CrownContext, CrownItem, CrownSettings } from './crownConfig'
-import { maxDialZoom, maxPrecisionHeight } from './crownConfig'
+import type { CrownContext, CrownItem, CrownPreviewMode, CrownSettings } from './crownConfig'
+import { detailGestureHints, maxDialZoom, maxPrecisionHeight, previewModeLabels } from './crownConfig'
 import { DetailDial } from './DetailDial'
 import './crown.css'
 
@@ -84,6 +84,7 @@ type Pinch = {
   zoom: number
   canStretch: boolean
   canZoom: boolean
+  opensDetail: boolean
   axis?: 'height' | 'zoom' | 'ignored'
 }
 
@@ -125,6 +126,8 @@ type Props = {
   }
   compactControls?: boolean
   showModeLabel?: boolean
+  preview?: { mode: CrownPreviewMode } | null
+  onManualControl?: () => void
   scrubLane?: boolean
   threadMarks?: readonly CrownItem[]
   items: readonly CrownItem[]
@@ -147,7 +150,7 @@ type Props = {
 }
 
 export function AdaptiveCrown({
-  items, threadMarks, browseViews, sectionDetail, compactControls = false, showModeLabel = false, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
+  items, threadMarks, browseViews, sectionDetail, compactControls = false, showModeLabel = false, preview, onManualControl, scrubLane = false, selectedId, settings, width, height, dockOffset = 0, progress, scrollOffset, context = 'idle',
   reducedMotion = false, fullScreen = false, onSelect, getItemProgress, onScrollBy, onScrollTo, onZoom, onHeightChange,
 }: Props) {
   const selectedIndex = Math.max(0, items.findIndex(item => item.id === selectedId))
@@ -176,6 +179,7 @@ export function AdaptiveCrown({
   const [rubberReturning, setRubberReturning] = useState(false)
   const blockedTravel = useRef(0)
   const gesture = useRef<Gesture | null>(null)
+  const appliedPreview = useRef<Props['preview']>(null)
   const wheelTurn = useRef({ distance: 0, time: 0 })
   const touchPoints = useRef(new Map<number, { x: number; y: number }>())
   const pinchOrigin = useRef<Pinch | null>(null)
@@ -320,9 +324,10 @@ export function AdaptiveCrown({
   const sectionStep = clamp(48 / settings.sensitivity, 24, 96)
   const selectSection = useCallback((index: number) => {
     const item = sectionItems[clamp(index, 0, sectionItems.length - 1)]
+    onManualControl?.()
     setDetailCursor(null)
     if (item) onSelect(item.id)
-  }, [onSelect, sectionItems])
+  }, [onManualControl, onSelect, sectionItems])
   const theta = blend(blend(geometry.angle, middleAngle, towardMiddle), 0, towardFull)
   const cosine = Math.cos(theta * Math.PI / 180)
   const columns = width < 520 ? 2 : 3
@@ -427,12 +432,12 @@ export function AdaptiveCrown({
     '--progress-angle': `${scrollProgress * 288}deg`,
   } as CSSProperties
 
-  function writeReveal(next: number) {
+  const writeReveal = useCallback((next: number) => {
     fraction.current = clamp(next, 0, 1)
     setReveal(fraction.current)
-  }
+  }, [])
 
-  function land(next: Position, target = next as number) {
+  const land = useCallback((next: Position, target = next as number) => {
     clearTimeout(timers.current.settle)
     clearTimeout(timers.current.size)
     setSizing(0)
@@ -451,12 +456,29 @@ export function AdaptiveCrown({
       setLiftedIndex(null)
       setDockProgress(null)
     }, reducedMotion ? 0 : next === 0 ? 345 : 260)
-  }
+  }, [compactControls, position, reducedMotion, settings.compactSwipe, writeReveal])
 
-  function clearHoldReturn() {
+  const clearHoldReturn = useCallback(() => {
     clearTimeout(timers.current.release)
     heldReturn.current = null
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!preview || preview === appliedPreview.current || phase !== 'rest') return
+    appliedPreview.current = preview
+    clearHoldReturn()
+    const edge = preview.mode === 'compact' || preview.mode === 'fine'
+    const next = edge ? 0 : 0.5
+    const detail = preview.mode === 'detail'
+    const size = preview.mode === 'compact' ? 'compact' : 'full'
+    if (next === position && (edge ? edgeSize === size : expandedDetail === detail)) return
+    if (position !== next) land(next)
+    else animateSize()
+    setExpandedDetail(detail)
+    setDetailCursor(null)
+    if (edge) setEdgeSize(size)
+    wakeEdge()
+  }, [animateSize, clearHoldReturn, edgeSize, expandedDetail, land, phase, position, preview, wakeEdge])
 
   function selectBankItem(item: CrownItem) {
     if (item.id === currentBankId) return
@@ -473,6 +495,7 @@ export function AdaptiveCrown({
   }
 
   function backToLabels() {
+    onManualControl?.()
     clearHoldReturn()
     land(0.5)
     input.current?.focus({ preventScroll: true })
@@ -484,6 +507,7 @@ export function AdaptiveCrown({
   }
 
   function activate() {
+    onManualControl?.()
     clearHoldReturn()
     if (position === 1) {
       const choice = bankItems[candidate ?? bankIndex]
@@ -524,7 +548,8 @@ export function AdaptiveCrown({
 
   function start(event: ReactPointerEvent<HTMLButtonElement>, sourceIndex?: number) {
     const canZoom = position === 0.5 && expandedDetail
-    const canStretch = settings.pinchHeight && position !== 1 && !compact && !canZoom
+    const opensDetail = position === 0.5 && !expandedDetail && settings.detailGesture === 'pinch'
+    const canStretch = settings.pinchHeight && position !== 1 && !compact && !canZoom && !opensDetail
     if (position !== 1 && event.pointerType === 'touch' && event.currentTarget === input.current) {
       if (pinchOrigin.current) return
       const points = touchPoints.current
@@ -534,7 +559,7 @@ export function AdaptiveCrown({
         points.set(event.pointerId, { x: event.clientX, y: event.clientY })
         pinchOrigin.current = {
           x: Math.abs(first.x - event.clientX), y: Math.abs(first.y - event.clientY),
-          height: heightScale, zoom: settings.dialZoom, canStretch, canZoom,
+          height: heightScale, zoom: settings.dialZoom, canStretch, canZoom, opensDetail,
         }
         event.currentTarget.setPointerCapture(event.pointerId)
         clearTimeout(timers.current.hold)
@@ -545,6 +570,7 @@ export function AdaptiveCrown({
       }
     }
     if (!event.isPrimary || event.button !== 0 || gesture.current) return
+    onManualControl?.()
     const dialBounds = scene.current?.getBoundingClientRect()
     const grabbedWheel = canZoom || !!dialBounds &&
       event.clientY >= dialBounds.top - 6 && event.clientY <= dialBounds.bottom + 6
@@ -595,6 +621,15 @@ export function AdaptiveCrown({
         const [first, second] = Array.from(points.values())
         const x = Math.abs(first.x - second.x)
         const y = Math.abs(first.y - second.y)
+        if (!pinch.axis && pinch.opensDetail) {
+          const initial = Math.hypot(pinch.x, pinch.y)
+          if (Math.hypot(x, y) - initial < Math.max(14, initial * 0.16)) return
+          activate()
+          pinch.axis = 'zoom'
+          pinch.x = x
+          pinch.y = y
+          return
+        }
         if (!pinch.axis) {
           if (Math.hypot(x - pinch.x, y - pinch.y) < 6) return
           const vertical = y >= x * 1.25 && Math.abs(y - pinch.y) > Math.abs(x - pinch.x) * 1.25
@@ -684,6 +719,10 @@ export function AdaptiveCrown({
 
     if (drag.axis === 'reveal') {
       const pull = -totalX
+      if (drag.startPosition === 0.5 && !expandedDetail && settings.detailGesture === 'swipe' && pull > 0) {
+        writeReveal(0.5)
+        return
+      }
       if (compactControls && drag.startPosition === 0) {
         const amount = clamp((x - settings.threshold) / (swipeCommit + 10 - settings.threshold), 0, 1)
         if (drag.startedCompact) setEdgeSwipe(pull > 0 && settings.compactPull ? amount : 0)
@@ -738,12 +777,14 @@ export function AdaptiveCrown({
     if (touchPoints.current.delete(event.pointerId) && pinchOrigin.current) {
       if (touchPoints.current.size === 0) {
         pinchOrigin.current = null
+        onManualControl?.()
         setPhase('rest')
       }
       return
     }
     const drag = gesture.current
     if (!drag || drag.pointer !== event.pointerId || drag.capture !== event.currentTarget) return
+    onManualControl?.()
     gesture.current = null
     clearTimeout(timers.current.hold)
     releaseRubber()
@@ -752,6 +793,12 @@ export function AdaptiveCrown({
     setEdgeSwipe(0)
     if (drag.axis === 'reveal') {
       if (!cancel) clearHoldReturn()
+      if (!cancel && drag.startPosition === 0.5 && !expandedDetail && settings.detailGesture === 'swipe' &&
+        drag.startX - event.clientX >= Math.max(28, settings.threshold + 8)) {
+        writeReveal(0.5)
+        activate()
+        return
+      }
       const item = drag.sourceIndex === undefined ? undefined : bankItems[drag.sourceIndex]
       const atEdge = drag.startPosition === 1 && event.clientX - drag.startX >= dockCommitDistance &&
         event.clientX >= document.documentElement.clientWidth - edgeDropZone && fraction.current < 0.32
@@ -782,7 +829,9 @@ export function AdaptiveCrown({
         if (settings.compactIdle) setEdgeSize('compact')
       }
     } else if (drag.axis === 'pending' && !cancel && !drag.holdActivated && drag.grabbedWheel && drag.startPosition !== 1) {
-      if (!compactControls || drag.startPosition !== 0 || settings.compactTap) activate()
+      if (drag.startPosition === 0.5) {
+        if (expandedDetail || settings.detailGesture === 'tap') activate()
+      } else if (!compactControls || settings.compactTap) activate()
     }
     const returnTo = heldReturn.current
     if (returnTo !== null) {
@@ -845,6 +894,7 @@ export function AdaptiveCrown({
       default:
         return
     }
+    onManualControl?.()
     wakeEdge()
     event.preventDefault()
   }
@@ -853,13 +903,24 @@ export function AdaptiveCrown({
     const element = input.current
     if (!element) return
     const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey && event.deltaY < 0 && position === 0.5 && !expandedDetail && settings.detailGesture === 'pinch') {
+        event.preventDefault()
+        onManualControl?.()
+        animateSize()
+        setDetailCursor(null)
+        setExpandedDetail(true)
+        wakeEdge()
+        return
+      }
       if (event.ctrlKey && position === 0.5 && expandedDetail) {
         event.preventDefault()
+        onManualControl?.()
         onZoom(clamp(settings.dialZoom * Math.exp(-event.deltaY * 0.012), 1, maxDialZoom))
         return
       }
       if (event.ctrlKey || event.deltaY === 0 || gesture.current || position === 1) return
       event.preventDefault()
+      onManualControl?.()
       wakeEdge()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
       if (fineSectionTurn) {
@@ -879,8 +940,8 @@ export function AdaptiveCrown({
     }
     element.addEventListener('wheel', wheel, { passive: false })
     return () => element.removeEventListener('wheel', wheel)
-  }, [detailProgress, detailRadius, expandedDetail, fineSectionTurn, onZoom, position, precisionFactor, rotateDetail, scrollCrown,
-    settings.dialZoom, settings.sensitivity, wakeEdge, sectionNavigation, sectionIndex, sectionItems.length, sectionStep, selectSection])
+  }, [animateSize, detailProgress, detailRadius, onManualControl, expandedDetail, fineSectionTurn, onZoom, position, precisionFactor, rotateDetail, scrollCrown,
+    settings.detailGesture, settings.dialZoom, settings.sensitivity, wakeEdge, sectionNavigation, sectionIndex, sectionItems.length, sectionStep, selectSection])
 
   function contextualGain(speed: number) {
     const zoomGain = position === 0.5 && expandedDetail ? 1 / settings.dialZoom : 1
@@ -897,8 +958,8 @@ export function AdaptiveCrown({
       mark.progress <= scrollProgress + 0.001 ? mark.id : id, undefined) ?? displayItem?.id
   const marks = expandedDetail ? sectionDetail?.marks ?? threadMarks ?? items.map(item => ({ ...item, progress: getItemProgress(item.id) })) : []
   const modeLabel = position === 1 ? (browseViews ? 'View Switcher' : 'Thread Switcher')
-    : position === 0.5 ? (expandedDetail ? 'Detail Dial' : 'Labeled Dial')
-      : compact ? 'Compact Scroll' : 'Fine Scroll'
+    : position === 0.5 ? (expandedDetail ? previewModeLabels.detail : previewModeLabels.labeled)
+      : compact ? previewModeLabels.compact : previewModeLabels.fine
   const previewLabel = position === 1 && candidate !== null ? bankItems[candidate]?.label : undefined
 
   return (
@@ -912,12 +973,12 @@ export function AdaptiveCrown({
         {settings.compactPull && 'Pull slightly left to hold the Crown open for fine scrolling. '}
         {settings.compactSwipe && 'Swipe right to tuck it away. '}
         Press Enter on the edge Crown to change its size.{' '}
-      </> : 'Tap the edge Crown to tuck it away. '}{(!compactControls || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then {browseViews ? 'switch views' : 'browse neighboring dials'}. {sectionDetail ? 'In the labeled view, turn the dial or press Up or Down to choose a category. Tap or press Enter to show its settings and turn again to choose one. ' : 'Tap or press Enter on the labeled dial to open or close the expanded view. '} {settings.pinchHeight && 'Spread two fingers vertically outside the Detail Dial to stretch the Crown. '}On the Detail Dial, pinch or use plus and minus to reveal finer marks.</p>
+      </> : 'Tap the edge Crown to tuck it away. '}{(!compactControls || settings.slowScrollGrowth) && 'Move quickly to cover more of the page. Slow down to expand the compact Crown for finer scrolling. '}Drag farther left or use the left arrow to reach the labeled dial and then {browseViews ? 'switch views' : 'browse neighboring dials'}. {sectionDetail && 'In the Labeled Dial, turn or press Up or Down to choose a category. '} {detailGestureHints[settings.detailGesture]} from the Labeled Dial. Enter also opens or closes details. {settings.pinchHeight && 'Spread two fingers vertically outside the Detail Dial to stretch the Crown. '}On the Detail Dial, pinch or use plus and minus to reveal finer marks.</p>
       <span className="sr-only" id={scrollReadout}>{Math.round(scrollProgress * 100)} percent scrolled</span>
       <span className="sr-only" role="status">{boundary === 'top' ? 'Start of content' : boundary === 'bottom' ? 'End of content' : [modeLabel, previewLabel].filter(Boolean).join(' · ')}</span>
       {showModeLabel && position !== 1 && <div className="crown-mode-label" aria-hidden="true">
         <strong>{modeLabel}</strong>
-        {position === 0.5 && !sectionDetail && <span>{expandedDetail ? 'Tap to close details' : 'Tap for details'}</span>}
+        {position === 0.5 && <span>{expandedDetail ? 'Tap the dial to close' : detailGestureHints[settings.detailGesture]}</span>}
       </div>}
       <div className="dial-track" aria-hidden="true" />
       <div className="dial-dock" aria-hidden="true" />
@@ -964,7 +1025,7 @@ export function AdaptiveCrown({
         <button type="button" aria-label={expandedDetail ? 'Previous setting' : 'Previous category'}
           disabled={sectionIndex === 0} onClick={() => selectSection(sectionIndex - 1)}><ChevronUp size={17} /></button>
         <button type="button" className="dial-section-level" aria-pressed={expandedDetail} onClick={activate}>
-          <span>{expandedDetail ? 'Tap for categories' : 'Tap for details'}</span>
+          <span>{expandedDetail ? 'Show categories' : 'Show details'}</span>
           <strong>{sectionItems[sectionIndex]?.label}</strong>
           <span className="sr-only">{expandedDetail ? 'Show categories' : 'Show individual settings'}</span>
         </button>
@@ -972,9 +1033,15 @@ export function AdaptiveCrown({
           disabled={sectionIndex === sectionItems.length - 1} onClick={() => selectSection(sectionIndex + 1)}><ChevronDown size={17} /></button>
       </div>}
       {position === 0.5 && expandedDetail && <div className="dial-zoom" ref={detailControls} aria-label="Dial zoom" role="group">
-        <button type="button" aria-label="Zoom out on dial" disabled={settings.dialZoom <= 1} onClick={() => onZoom(clamp(settings.dialZoom * 0.8, 1, maxDialZoom))}><Minus size={16} /></button>
+        <button type="button" aria-label="Zoom out on dial" disabled={settings.dialZoom <= 1} onClick={() => {
+          onManualControl?.()
+          onZoom(clamp(settings.dialZoom * 0.8, 1, maxDialZoom))
+        }}><Minus size={16} /></button>
         <output aria-label="Dial zoom level">{settings.dialZoom.toFixed(1)}×</output>
-        <button type="button" aria-label="Zoom in on dial" disabled={settings.dialZoom >= maxDialZoom} onClick={() => onZoom(clamp(settings.dialZoom * 1.25, 1, maxDialZoom))}><Plus size={16} /></button>
+        <button type="button" aria-label="Zoom in on dial" disabled={settings.dialZoom >= maxDialZoom} onClick={() => {
+          onManualControl?.()
+          onZoom(clamp(settings.dialZoom * 1.25, 1, maxDialZoom))
+        }}><Plus size={16} /></button>
       </div>}
       {(position === 1 || towardFull > 0.18) && (
         <div className="dial-bank" id={explorer} aria-label={browseViews ? "Choose a Crown view" : "Neighboring Crown dials"} role="group" aria-hidden={!showBank}

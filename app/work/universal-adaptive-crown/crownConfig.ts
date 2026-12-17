@@ -10,8 +10,27 @@ export type CrownItem = {
 export type Material = 'liquid' | 'silver' | 'titanium' | 'graphite' | 'frosted'
 export type ClutchMode = 'momentary' | 'sustained'
 export type CrownContext = 'idle' | 'reading' | 'discussion'
+export type DetailGesture = 'tap' | 'pinch' | 'swipe'
+export type GuidePreview = 'manual' | 'adjust' | 'pause'
+
+export const detailGestureHints: Record<DetailGesture, string> = {
+  tap: 'Tap the dial for details',
+  pinch: 'Pinch out for details',
+  swipe: 'Swipe left for details',
+}
+
+export const previewModeLabels = {
+  compact: 'Compact Scroll',
+  fine: 'Fine Scroll',
+  labeled: 'Labeled Dial',
+  detail: 'Detail Dial',
+} as const
+
+export type CrownPreviewMode = keyof typeof previewModeLabels
 
 export type CrownSettings = {
+  detailGesture: DetailGesture
+  guidePreview: GuidePreview
   height: number
   compactHeight: number
   middleScale: number
@@ -42,6 +61,8 @@ export type CrownSettings = {
 }
 
 export const defaultSettings: CrownSettings = {
+  detailGesture: 'tap',
+  guidePreview: 'adjust',
   height: 264,
   compactHeight: 74,
   middleScale: 2.8,

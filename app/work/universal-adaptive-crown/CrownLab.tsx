@@ -10,9 +10,9 @@ import {
 import { AdaptiveCrown } from './AdaptiveCrown'
 import { checkpoints, historyGroups, historyTabs, projects, resolveGuide, resolveHistoryTab } from './content'
 import type { HistoryTab } from './content'
-import { defaultSettings, maxDialZoom, maxPrecisionHeight } from './crownConfig'
-import type { CrownItem, CrownSettings, Material } from './crownConfig'
-import { tuningExplanations } from './tuningGuide'
+import { defaultSettings, maxDialZoom, maxPrecisionHeight, previewModeLabels } from './crownConfig'
+import type { CrownItem, CrownPreviewMode, CrownSettings, DetailGesture, GuidePreview, Material } from './crownConfig'
+import { settingPreviewModes, tuningExplanations } from './tuningGuide'
 import './styles.css'
 
 type NumericSetting = { [K in keyof CrownSettings]: CrownSettings[K] extends number ? K : never }[keyof CrownSettings]
@@ -62,7 +62,7 @@ const compactGestures = [
 ] as const
 
 type BooleanSetting = { [K in keyof CrownSettings]: CrownSettings[K] extends boolean ? K : never }[keyof CrownSettings]
-type GuideField = Slider | { key: BooleanSetting | 'material' | 'clutch'; label: string }
+type GuideField = Slider | { key: BooleanSetting | 'material' | 'clutch' | 'detailGesture'; label: string }
 
 const guideGroups: { label: typeof tabs[number]; fields: GuideField[] }[] = [
   { label: 'Geometry', fields: [...geometry,
@@ -70,7 +70,7 @@ const guideGroups: { label: typeof tabs[number]; fields: GuideField[] }[] = [
     { key: 'material', label: 'Finish' }, transparency,
     { key: 'adaptive', label: 'Adaptive appearance' },
   ] },
-  { label: 'Dial', fields: closeup },
+  { label: 'Dial', fields: [...closeup, { key: 'detailGesture', label: 'Detail Dial gesture' }] },
   { label: 'Motion', fields: [
     ...compactGestures.map(([key, label]) => ({ key, label })),
     { key: 'pinchHeight', label: 'Pinch to stretch Crown' },
@@ -96,6 +96,7 @@ const guideDetailMarks: CrownItem[] = guideGroups.flatMap(({ label, fields }) =>
       return { ...item, details: [`Default ${defaultSettings[key]}${unit}`, 'Range'],
         subdetails: { Range: [`Minimum ${field.min}${unit}`, `Maximum ${field.max}${unit}`] } }
     }
+    if (key === 'detailGesture') return { ...item, details: ['Tap', 'Pinch out', 'Swipe left'] }
     if (key === 'material') return { ...item, details: Object.values(materials) }
     if (key === 'clutch') return { ...item, details: ['Momentary', 'Sustained'] }
     return { ...item, details: [defaultSettings[key] ? 'On by default' : 'Off by default'] }
@@ -134,6 +135,38 @@ function TuningSlider({ field, value, change, disabled = false, hideLabel = fals
   </label>
 }
 
+const gestureOptions: Record<DetailGesture, string> = {
+  tap: 'Tap', pinch: 'Pinch out', swipe: 'Swipe left',
+}
+const previewOptions: Record<GuidePreview, string> = {
+  manual: 'Manual', adjust: 'On adjustment', pause: 'On pause',
+}
+
+function DetailGestureChoice({ value, change, description }: {
+  value: DetailGesture
+  change: (value: DetailGesture) => void
+  description?: string
+}) {
+  return <div className="detail-gesture-options" role="group" aria-label="Detail Dial gesture" aria-describedby={description}>
+    {(Object.keys(gestureOptions) as DetailGesture[]).map(gesture =>
+      <button type="button" className="button" key={gesture} aria-pressed={value === gesture}
+        onClick={() => change(gesture)}>{gestureOptions[gesture]}</button>)}
+  </div>
+}
+
+function GuidePreviewChoice({ value, change, className }: {
+  value: GuidePreview
+  change: (value: GuidePreview) => void
+  className?: string
+}) {
+  return <label className={className}>
+    <span>Crown preview</span>
+    <select value={value} onChange={event => change(event.target.value as GuidePreview)}>
+      {Object.entries(previewOptions).map(([option, label]) => <option value={option} key={option}>{label}</option>)}
+    </select>
+  </label>
+}
+
 function GuideControl({ field, settings, change, description }: {
   field: GuideField
   settings: CrownSettings
@@ -146,6 +179,8 @@ function GuideControl({ field, settings, change, description }: {
       change={value => change({ ...settings, [field.key]: value })} />
   }
   const { key } = field
+  if (key === 'detailGesture') return <DetailGestureChoice value={settings.detailGesture} description={description}
+    change={detailGesture => change({ ...settings, detailGesture })} />
   if (key === 'material' || key === 'clutch') {
     const options = key === 'material' ? materials : { momentary: 'Momentary', sustained: 'Sustained' }
     return <label className="select-label"><span className="sr-only">{field.label}</span>
@@ -173,6 +208,8 @@ export function readSettings(): CrownSettings {
         settings[key] = Math.max(min, Math.min(max, saved[key]))
       }
     }
+    if (Object.hasOwn(gestureOptions, saved.detailGesture)) settings.detailGesture = saved.detailGesture
+    if (Object.hasOwn(previewOptions, saved.guidePreview)) settings.guidePreview = saved.guidePreview
     if (Object.hasOwn(materials, saved.material)) settings.material = saved.material
     if (saved.clutch === 'momentary' || saved.clutch === 'sustained') settings.clutch = saved.clutch
     if (typeof saved.adaptive === 'boolean') settings.adaptive = saved.adaptive
@@ -188,11 +225,12 @@ export function readSettings(): CrownSettings {
   }
 }
 
-export function Tuning({ settings, change, hidden, dismiss, showCompactGestures = false }: {
+export function Tuning({ settings, change, hidden, dismiss, showCompactGestures = false, showGuidePreview = false }: {
   settings: CrownSettings
   change: (value: CrownSettings) => void
   hidden: boolean
   showCompactGestures?: boolean
+  showGuidePreview?: boolean
   dismiss?: () => void
 }) {
   const [tab, setTab] = useState<typeof tabs[number]>('Geometry')
@@ -266,6 +304,10 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
       </>}
       {name === 'Dial' && <>
         {closeup.map(field => slider(field))}
+        <p className="tuning-note">Open the Detail Dial with</p>
+        <DetailGestureChoice value={settings.detailGesture} change={value => update('detailGesture', value)} />
+        {showGuidePreview && <GuidePreviewChoice className="select-label" value={settings.guidePreview}
+          change={value => update('guidePreview', value)} />}
         <p className="tuning-note">On the Detail Dial, pinch out or use the zoom buttons to reveal finer marks.</p>
       </>}
       {name === 'Motion' && <>
@@ -305,6 +347,10 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   initialGuide: boolean
 }) {
   const [settings, setSettings] = useState(defaultSettings)
+  const [preview, setPreview] = useState<{ mode: CrownPreviewMode } | null>(null)
+  const [adjusted, setAdjusted] = useState<string | null>(null)
+  const adjustmentTimer = useRef(0)
+  const manualOverride = useRef<{ field: string; until: number } | null>(null)
   const [theme, setTheme] = useState<Theme>('dark')
   const themeOverride = useRef<Theme | null>(null)
   const [reduced, setReduced] = useState(false)
@@ -335,6 +381,41 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
   const tuningPress = useRef<{ button: HTMLButtonElement; pointer: number; x: number; y: number } | null>(null)
   const tuningTap = useRef<{ button: HTMLButtonElement; time: number; timer: number; fired: boolean } | null>(null)
   const [nativeScroll, setNativeScroll] = useState(false)
+
+  const previewPolicy = settings.guidePreview
+
+  useEffect(() => () => clearTimeout(adjustmentTimer.current), [])
+  useEffect(() => {
+    if (!guide || tuningOpen || previewPolicy !== 'pause') return
+    const field = guideFields.find(item => item.key === active)
+    if (!field) return
+    const timer = window.setTimeout(() => {
+      const override = manualOverride.current
+      if (override && (override.field === field.key || performance.now() < override.until)) return
+      setPreview({ mode: settingPreviewModes[field.key] })
+    }, 560)
+    return () => clearTimeout(timer)
+  }, [active, guide, previewPolicy, scrollOffset, tuningOpen])
+
+  useEffect(() => {
+    manualOverride.current = null
+    setPreview(null)
+  }, [guide])
+
+  function useCrownManually() {
+    if (!guide) return
+    manualOverride.current = { field: active, until: performance.now() + 740 }
+    setPreview(null)
+  }
+
+  function updateGuide(field: GuideField, next: CrownSettings) {
+    setSettings(next)
+    setAdjusted(field.key)
+    clearTimeout(adjustmentTimer.current)
+    adjustmentTimer.current = window.setTimeout(() => setAdjusted(null), 580)
+    if (previewPolicy !== 'adjust' || manualOverride.current?.field === field.key) return
+    setPreview({ mode: settingPreviewModes[field.key] })
+  }
 
   useEffect(() => () => clearTimeout(tuningTap.current?.timer), [])
 
@@ -461,7 +542,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
 
   function startTuningPress(event: ReactPointerEvent<HTMLDivElement>) {
     if (!fullScreen || !event.isPrimary || !(event.target instanceof Element)) return
-    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button, .history-toggle, .dial-zoom button')
+    const button = event.target.closest<HTMLButtonElement>('.tuning button, .experiment-heading button, .history-toggle, .dial-zoom button, .dial-section-controls button, .guide-preview-button, .detail-gesture-options button')
     if (!button) return
     clearTimeout(tuningTap.current?.timer)
     tuningTap.current = null
@@ -669,14 +750,18 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                     const heading = `guide-${field.key}-title`
                     const description = `guide-${field.key}-description`
                     return <section className="portfolio-section guide-step" key={field.key} ref={sectionRef(field.key)} aria-labelledby={heading}>
-                      <div className="guide-card">
+                      <div className="guide-card" data-adjusted={adjusted === field.key}>
                         <div className="guide-category">{field.category}</div>
                         <h3 id={heading}>{field.label}</h3>
                         <p id={description}>{tuningExplanations[field.key]}</p>
                         <div className="guide-control">
-                          <GuideControl field={field} settings={settings} change={setSettings} description={description} />
+                          <GuideControl field={field} settings={settings} change={next => updateGuide(field, next)} description={description} />
                         </div>
-                        {index === 0 && <p className="guide-instructions">Pull left to open the Labeled Dial and turn it to choose a category. Tap for the Detail Dial and turn through individual settings.</p>}
+                        <button type="button" className="guide-preview-button" onClick={() => {
+                          manualOverride.current = null
+                          setPreview({ mode: settingPreviewModes[field.key] })
+                        }}>Preview in {previewModeLabels[settingPreviewModes[field.key]]}</button>
+                        {index === 0 && <p className="guide-instructions">Use the Crown to choose a category or setting. You can take over the Crown at any time.</p>}
                       </div>
                     </section>
                   }) : historyGroup ? historyGroup.visits.map(visit => <section className="portfolio-section history-section" key={visit.id} ref={sectionRef(visit.id)}>
@@ -705,7 +790,8 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 </div>
                 <div className="stage-meter" aria-hidden="true"><span>{String(Math.round(progress * 100)).padStart(2, '0')}%</span><i><b style={{ width: `${progress * 100}%` }} /></i></div>
               </div>
-              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls showModeLabel
+              <AdaptiveCrown key={guide ? 'guide' : historyTab ?? 'portfolio'} compactControls showModeLabel preview={guide ? preview : null}
+                onManualControl={guide ? useCrownManually : undefined}
                 browseViews={{ items: crownViews, currentId: currentView.id, onSelect: selectBrowseView }}
                 sectionDetail={guide ? { marks: guideDetailMarks, items: guideSubsections, selectedId: active } : undefined}
                 items={dialItems} selectedId={selectedDial} settings={settings} width={stageSize.width} height={stageSize.height}
@@ -714,6 +800,12 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
                 reducedMotion={reduced} fullScreen={fullScreen} onSelect={select} getItemProgress={getItemProgress} onScrollBy={scrollBy} onScrollTo={scrollToProgress}
                 onHeightChange={precisionHeight => setSettings(value => ({ ...value, precisionHeight }))}
                 onZoom={dialZoom => setSettings(value => ({ ...value, dialZoom }))} />
+              {guide && <GuidePreviewChoice className="history-tab guide-preview-choice"
+                value={previewPolicy} change={guidePreview => {
+                  setPreview(null)
+                  manualOverride.current = null
+                  setSettings(value => ({ ...value, guidePreview }))
+                }} />}
               {!guide && historyTab && <label className="history-tab">
                 <span className="sr-only">Current sample tab</span>
                 <select value={historyTab} onChange={event => selectHistoryTab(event.target.value as HistoryTab)}>
@@ -740,7 +832,7 @@ export default function CrownLab({ initialHistoryTab, initialFullScreen, initial
             </div>
           </section>
         </div>
-        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen} showCompactGestures
+        <Tuning settings={settings} change={setSettings} hidden={fullScreen && !tuningOpen} showCompactGestures showGuidePreview
           dismiss={fullScreen ? closeTuning : undefined} />
       </div>
       <footer className="page-footer"><span>Studio Kranz Interaction Lab</span><span><Circle size={8} /> Standalone prototype · 07 Dec 2026 proposal</span></footer>
