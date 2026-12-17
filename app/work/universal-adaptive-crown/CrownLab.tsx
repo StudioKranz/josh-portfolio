@@ -88,7 +88,18 @@ const guideCheckpoints: CrownItem[] = guideGroups.map(({ label, fields }) => ({
 
 const guideDetailMarks: CrownItem[] = guideGroups.flatMap(({ label, fields }) => [
   { id: `category-${label}`, label, kind: 'Section' as const },
-  ...fields.map(({ key, label }) => ({ id: key, label, kind: 'Note' as const })),
+  ...fields.map(field => {
+    const { key, label } = field
+    const item = { id: key, label, kind: 'Note' as const }
+    if ('min' in field) {
+      const unit = field.unit ?? ''
+      return { ...item, details: [`Default ${defaultSettings[key]}${unit}`, 'Range'],
+        subdetails: { Range: [`Minimum ${field.min}${unit}`, `Maximum ${field.max}${unit}`] } }
+    }
+    if (key === 'material') return { ...item, details: Object.values(materials) }
+    if (key === 'clutch') return { ...item, details: ['Momentary', 'Sustained'] }
+    return { ...item, details: [defaultSettings[key] ? 'On by default' : 'Off by default'] }
+  }),
 ]).map((item, index, marks) => ({ ...item, progress: index / (marks.length - 1) }))
 
 const guideSubsections = guideDetailMarks.filter(item => item.kind === 'Note')
@@ -255,7 +266,7 @@ export function Tuning({ settings, change, hidden, dismiss, showCompactGestures 
       </>}
       {name === 'Dial' && <>
         {closeup.map(field => slider(field))}
-        <p className="tuning-note">In the expanded view, pinch diagonally or use the zoom buttons to reveal finer marks.</p>
+        <p className="tuning-note">On the Detail Dial, pinch out or use the zoom buttons to reveal finer marks.</p>
       </>}
       {name === 'Motion' && <>
         {showCompactGestures && compactGestures.map(([key, label]) =>

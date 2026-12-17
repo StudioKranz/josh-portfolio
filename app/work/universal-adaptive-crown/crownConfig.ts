@@ -4,6 +4,7 @@ export type CrownItem = {
   kind: 'Section' | 'Project' | 'Topic' | 'Note'
   progress: number
   details?: readonly string[]
+  subdetails?: Readonly<Record<string, readonly string[]>>
 }
 
 export type Material = 'liquid' | 'silver' | 'titanium' | 'graphite' | 'frosted'
@@ -70,5 +71,5 @@ export const defaultSettings: CrownSettings = {
   precisionHeight: 1,
 }
 
-export const maxDialZoom = 2.4
+export const maxDialZoom = 32
 export const maxPrecisionHeight = 1.85
