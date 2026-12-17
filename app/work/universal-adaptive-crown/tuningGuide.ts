@@ -1,6 +1,8 @@
-import type { CrownSettings } from './crownConfig'
+import type { CrownPreviewMode, CrownSettings } from './crownConfig'
 
 export const tuningExplanations = {
+  detailGesture: 'Choose which gesture opens the Detail Dial from the Labeled Dial. You can always use the Show details button or press Enter.',
+  guidePreview: 'Choose when the Guide opens the Crown mode for the current setting.',
   height: 'Sets the diameter of the regular Crown. Open it at the screen edge to compare how much space it takes up.',
   compactHeight: 'Sets the diameter of the tucked Crown. Try a smaller size for a quieter presence, then see how easy it is to grab.',
   protrusion: 'Controls how far the Crown peeks out from the screen edge at rest. A larger value exposes more of the rim.',
@@ -29,3 +31,13 @@ export const tuningExplanations = {
   hold: 'Sets how long you hold the labeled Crown before nearby dials appear.',
   tolerance: 'Sets how long the neighboring dials stay available after you lift in Momentary mode.',
 } satisfies Record<keyof CrownSettings, string>
+
+export const settingPreviewModes = {
+  height: 'fine', compactHeight: 'compact', protrusion: 'compact', thickness: 'labeled',
+  angle: 'compact', compactIdle: 'fine', material: 'labeled', transparency: 'labeled', adaptive: 'fine',
+  middleScale: 'detail', visibleFace: 'detail', dialZoom: 'detail', detailGesture: 'labeled',
+  compactTap: 'compact', compactPull: 'compact', compactSwipe: 'fine', slowScrollGrowth: 'compact',
+  pinchHeight: 'fine', precisionHeight: 'fine', sensitivity: 'labeled', acceleration: 'labeled',
+  threshold: 'labeled', axisBias: 'labeled', reach: 'compact', contextPrecision: 'labeled',
+  clutch: 'labeled', hold: 'labeled', tolerance: 'labeled', guidePreview: 'compact',
+} satisfies Record<keyof CrownSettings, CrownPreviewMode>
